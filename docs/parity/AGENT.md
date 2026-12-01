@@ -73,11 +73,11 @@ Paste this as the task, with the slice id filled in:
 Read docs/parity/AGENT.md, docs/parity/README.md, and slice Sxx in docs/parity/SLICES.md.
 Read the contract docs that slice points at.
 Implement that slice only. Set it to DOING in the first commit.
-Follow CONVENTIONS.md. Do not copy Mojang assets or source.
+Follow CONVENTIONS.md. Do not copy assets or source from major voxel games.
 Run the slice's check. Set it to DONE only if the check passes, and update the registry rows the slice names.
 Do not start another slice. Do not start S30.
 ```
 
 ## Review
 
-Read the diff against the slice, not against "closer to Minecraft." Extra ids, a second protocol, a shader in a physics PR, and a ray tracer are defects even when they run. The GUI smoke test is required when the slice changes drawing or menus. A movement change needs the headless test as well.
+Read the diff against the slice, not against "closer to Java Edition parity." Extra ids, a second protocol, a shader in a physics PR, and a ray tracer are defects even when they run. The GUI smoke test is required when the slice changes drawing or menus. A movement change needs the headless test as well.

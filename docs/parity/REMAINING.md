@@ -1,6 +1,6 @@
 # Remaining Java Edition parity
 
-This is the remaining-work list for the behavior target in `docs/parity/README.md`: Java Edition 26.3, the OpenCraft protocol, Good Vibes art, and no Mojang assets. It is a gap list. It is not a claim that `kevin/cursor/ui-parity-biomes-b258` is finished.
+This is the remaining-work list for the behavior target in `docs/parity/README.md`: Java Edition 26.3, the OpenCraft protocol, Good Vibes art, and no assets from major voxel games. It is a gap list. It is not a claim that `kevin/cursor/ui-parity-biomes-b258` is finished.
 
 `docs/parity/README.md` ("What the client does today") is behind the client. These are already in the tree:
 
@@ -15,7 +15,7 @@ The slice queue in `docs/parity/SLICES.md` is still `TODO` except S25 (`PARTIAL`
 These are in the tree. None of them closes the slice it touches.
 
 - F3 lines use the game font, `0xE0E0E0` on a `0x90505050` band. The frame graph shows only while Alt is held. The debug screen still lies about block light, the day cycle, and sounds.
-- `RecolorBlockTile` in `client/voxel_renderer.c` shifts grass, dirt, sand, stone, leaves, planks, snow, ice, and water toward vanilla means at load time. The PNGs are unchanged. S32 is still open: there is no biome tint and no colormap.
+- `RecolorBlockTile` in `client/voxel_renderer.c` shifts grass, dirt, sand, stone, leaves, planks, snow, ice, and water toward Java Edition parity means at load time. The PNGs are unchanged. S32 is still open: there is no biome tint and no colormap.
 - Non-tour `BiomeAt` uses temperature, humidity, continentalness, erosion, and weirdness. Nether, End, and cave biomes stay off the overworld surface. Height follows continentalness and erosion, rivers carve to the waterline, and a snow line follows temperature. The tour is still one strip per biome.
 - `MCC_BIOME_TOUR` stamps one house per strip and walks the camera through the door. That is a tour prop, not a structure generator.
 
@@ -99,7 +99,7 @@ The parity slices on top of that path are still open:
 | S17 | A second player body. Other players are missing. |
 | S31 | `common/db` completion API and Kore `GET /health` on 8080. SQLite still steps on the server thread. |
 
-v1 in `SERVER.md` has no chat, encryption, or compression. Official Mojang clients stay out of scope.
+v1 in `SERVER.md` has no chat, encryption, or compression. Official clients of major voxel games stay out of scope.
 
 ## Sounds
 

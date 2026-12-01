@@ -89,7 +89,7 @@ TECHNICAL = {
 
 SOURCE = (
     "IDs from the misode/mcmeta `summary` registries dump fetched 2026-10-10. "
-    "That branch was on Minecraft Java Edition 26.4 Snapshot 3 "
+    "That branch was on Java Edition parity 26.4 Snapshot 3 "
     "(data version 5122, built 2026-10-06). "
     "Behavior target is the stable release Java Edition 26.3 "
     "(2026-09-15, protocol 777, data version 5023). "

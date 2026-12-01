@@ -348,7 +348,7 @@ void UpdateGameplayScreen(void)
 {
     framesCounter++;
     NoteFrameTime();
-    // Like vanilla, F3 toggles the debug screen on release unless it was used as a combo modifier.
+    // Like Java Edition parity, F3 toggles the debug screen on release unless it was used as a combo modifier.
     static bool f3Combo = false;
     if (IsKeyPressed(KEY_F3)) f3Combo = false;
     if (IsKeyDown(KEY_F3) && IsKeyPressed(KEY_F4))

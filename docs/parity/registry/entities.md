@@ -2,7 +2,7 @@
 
 Mobs are the living creatures. Vehicles, projectiles, and technical entities are separate so a mob slice does not have to spawn minecarts.
 
-IDs from the misode/mcmeta `summary` registries dump fetched 2026-10-10. That branch was on Minecraft Java Edition 26.4 Snapshot 3 (data version 5122, built 2026-10-06). Behavior target is the stable release Java Edition 26.3 (2026-09-15, protocol 777, data version 5023). A public 26.3 ID list counted 1,286 blocks, 1,658 items, and 161 entity types. This dump has a few more because it includes that snapshot.
+IDs from the misode/mcmeta `summary` registries dump fetched 2026-10-10. That branch was on Java Edition parity 26.4 Snapshot 3 (data version 5122, built 2026-10-06). Behavior target is the stable release Java Edition 26.3 (2026-09-15, protocol 777, data version 5023). A public 26.3 ID list counted 1,286 blocks, 1,658 items, and 161 entity types. This dump has a few more because it includes that snapshot.
 
 Textures under `client/resources/textures/entity/` are Good Vibes art. They are not a simulation.
 

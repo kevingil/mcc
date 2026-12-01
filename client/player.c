@@ -143,7 +143,7 @@ static int StowEmpty(BlockType *slot, int *count, BlockType block, int amount) {
     return amount - placed;
 }
 
-// Same order as returning items to the inventory in vanilla: the selected
+// Same order as returning items to the inventory in Java Edition parity: the selected
 // slot, the offhand, then every slot from the hotbar onward, first topping up
 // matching stacks and then filling empty ones.
 int StowItem(Player* player, BlockType block, int count) {

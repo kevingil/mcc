@@ -1,6 +1,6 @@
 # OpenCraft parity
 
-OpenCraft is a C and raylib game that follows Java Edition's behavior. It does not link the official game, and it does not speak the Mojang protocol. The art in `client/resources/` is the Good Vibes pack by Acaitart, CC-BY. Leave that credit in place. Do not add Mojang textures, sounds, or decompiled source.
+OpenCraft is a C and raylib game that follows Java Edition's behavior. It does not link the official game, and it does not speak the protocol of major voxel games. The art in `client/resources/` is the Good Vibes pack by Acaitart, CC-BY. Leave that credit in place. Do not add textures, sounds, or decompiled source from major voxel games.
 
 Behavior target: Java Edition 26.3 (15 September 2026, protocol 777, data version 5023).
 
