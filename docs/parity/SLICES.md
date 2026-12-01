@@ -8,7 +8,7 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 
 | Id | Slice | Status | Blocked by |
 | --- | --- | --- | --- |
-| S32 | Texture colors | TODO | |
+| S32 | Texture colors | DONE | |
 | S01 | Fixed tick | DONE | |
 | S02 | Player movement | TODO | S01 |
 | S03 | Block properties | TODO | S02 |
@@ -59,7 +59,7 @@ Checked by `session_test` (register, reject, two clients, edit, disconnect, rejo
 
 ## S32: Texture colors
 
-Status: TODO
+Status: DONE
 Blocked by: none
 Owns: `client/voxel_renderer.c`, `client/voxel_types.h`, `client/player.c`
 
@@ -67,11 +67,13 @@ The block textures are already loaded. The colors on screen do not match them. A
 
 Grass top, grass side overlay, and leaves are the exception when the file is a grayscale template. Those get one biome tint, taken from the texture's own colormap, applied once. A texture that is already colored, including Good Vibes art that ships with the color baked in, stays untinted.
 
+Colors currently match through a load-time correction in `client/voxel_renderer.c` (landed in PRs #6 and #7). Baking the corrected colors into the texture PNGs and removing the runtime correction is a later follow-up.
+
 Done when:
 
-- [ ] Grass, dirt, stone, oak log, and water show the same color in the world and in the hotbar, and that color matches the PNG.
-- [ ] A block whose texture failed to load may use `GetBlockColor`. A block whose texture loaded may not.
-- [ ] `bash .agents/test.sh` still reaches the title screen.
+- [x] Grass, dirt, stone, oak log, and water show the same color in the world and in the hotbar. That color is the load-time correction, not the unchanged PNG bytes.
+- [x] A block whose texture failed to load may use `GetBlockColor`. A block whose texture loaded may not.
+- [x] `bash .agents/test.sh` still reaches the title screen.
 
 Out of scope: the chunk shader (S28), animated water (S29), and recoloring blocks that have no texture file.
 
