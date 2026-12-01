@@ -1,6 +1,6 @@
 # Physics
 
-Java Edition runs a fixed tick at 20 Hz. OpenCraft currently integrates with `GetFrameTime()` in `UpdatePlayerPhysics`. The same machine at 30 fps and 240 fps does not match, and the constants do not match the tick model below.
+Java Edition runs a fixed tick at 20 Hz. `UpdatePlayerPhysics` steps once per tick. Walk is still 5.0, sprint 8.0, gravity 20, and jump 8. S02 replaces those constants. The same script at 30, 60, and 144 fps matches.
 
 Sources for the numbers: the Java Edition pages [Player](https://minecraft.wiki/w/Player), [Transportation](https://minecraft.wiki/w/Transportation), [Hitbox](https://minecraft.wiki/w/Hitbox), [Attribute](https://minecraft.wiki/w/Attribute), and [Fluid](https://minecraft.wiki/w/Fluid), as published for the current game. Where a 26.2 attribute has no stable published base in those pages, the slice measures it instead of inventing one.
 

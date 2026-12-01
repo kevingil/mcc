@@ -30,6 +30,7 @@
 #include "hud.h"
 #include "gui.h"
 #include "tick.h"
+#include "water.h"
 #include <GL/gl.h>
 #include <math.h>
 #include <stdio.h>
@@ -444,15 +445,16 @@ void UpdateGameplayScreen(void)
         // with a fixed tick, not this frame's delta. The subtick is not read.
         TickInputStore(&frameInput, TickClockPartial(&gameClock));
         UpdatePlayer(&player, &world);
-        if (!BiomeTourActive())
         {
             int steps = TickClockAdvance(&gameClock, GetFrameTime(), &frameInput);
             int step = 0;
 
             for (step = 0; step < steps; step++)
             {
-                HandlePlayerMovement(&player);
+                if (!BiomeTourActive()) HandlePlayerMovement(&player);
                 UpdatePlayerPhysics(&player, &world);
+                UpdateWater(&world);
+                HudGameTick(&player, &world);
             }
         }
         HudUpdate(&player, &world);

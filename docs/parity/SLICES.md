@@ -83,7 +83,7 @@ Status: DONE
 Blocked by: none
 Owns: `client/screen_gameplay.c`, `common/tick.c`, `common/tick.h`, `tests/tick_test.c`, `CMakeLists.txt`
 
-The gameplay screen accumulates `GetFrameTime()` and calls the simulation at 20 Hz. Rendering still happens once per frame and may interpolate with the leftover partial tick. A stall runs at most five catch-up ticks, then drops the rest. Each input stores a subtick fraction. Movement does not read it.
+The gameplay screen accumulates `GetFrameTime()` and calls the simulation at 20 Hz. Rendering still happens once per frame and may interpolate with the leftover partial tick. A stall runs at most five catch-up ticks, then drops the rest. Each input stores a subtick fraction. Movement does not read it. Body motion, water spread, air, and the attack cooldown advance on that tick. Look, clicks, and overlay fades stay on the frame.
 
 Done when:
 
@@ -91,6 +91,7 @@ Done when:
 - [x] An input keeps the subtick it was given. The tick still applies gameplay at the tick boundary.
 - [x] The gameplay screen uses that stepper. `UpdatePlayer` is not on a raw frame delta for movement after S02, so this slice only has to introduce the clock and call the existing update from it.
 - [x] `bash .agents/build.sh` succeeds.
+- [x] No simulation code reads frame time or wall time; the frame-rate independence test passes.
 
 Out of scope: changing walk speed, fluids, or the mesh.
 
@@ -101,7 +102,7 @@ Blocked by: S01
 Owns: `common/physics.c`, `common/physics.h`, `client/player.c`, `tests/movement_test.c`, `CMakeLists.txt`
 Contract: `PHYSICS.md`
 
-Replace the frame-time gravity in `client/player.c` with one 20 Hz step per tick, using the constants in `PHYSICS.md`. Standing hitbox stays 0.6 by 1.8. Eye stays 1.62. The stored subtick is not read.
+Replace the movement constants in `client/player.c` with the constants in `PHYSICS.md`. The step is already one tick. Standing hitbox stays 0.6 by 1.8. Eye stays 1.62. The stored subtick is not read.
 
 Done when `tests/movement_test` passes all of these on flat stone, with no window:
 

@@ -1,6 +1,7 @@
 #include "hud.h"
 #include "gui.h"
 #include "player.h"
+#include "tick.h"
 
 #include "rlgl.h"
 
@@ -8,7 +9,6 @@
 #include <stdio.h>
 #include <string.h>
 
-#define TICK_SECONDS 0.05f
 #define CHAT_HISTORY 100
 #define CHAT_VISIBLE 10
 #define CHAT_LIFETIME 200
@@ -63,7 +63,7 @@ void HudReset(void)
     eyesInWater = false;
 }
 
-static void HudTick(Player *player, VoxelWorld *world)
+static void HudPresentTick(Player *player)
 {
     BlockType held = HeldItem(player);
 
@@ -74,14 +74,21 @@ static void HudTick(Player *player, VoxelWorld *world)
     else if (highlightTimer > 0) highlightTimer--;
     lastHeld = held;
 
+    if (actionTimer > 0) actionTimer--;
+}
+
+void HudGameTick(Player *player, VoxelWorld *world)
+{
+    BlockType held = HeldItem(player);
+
+    if ((player == NULL) || (world == NULL)) return;
+
     if (held != lastSwingItem)
     {
         player->attackTicks = 0;
         lastSwingItem = held;
     }
     if (player->attackTicks < 10000) player->attackTicks++;
-
-    if (actionTimer > 0) actionTimer--;
 
     eyesInWater = EyesInWater(player, world);
     if (eyesInWater)
@@ -101,12 +108,13 @@ static void HudTick(Player *player, VoxelWorld *world)
 
 void HudUpdate(Player *player, VoxelWorld *world)
 {
+    (void)world;
     tickClock += GetFrameTime();
     if (tickClock > 1.0f) tickClock = 1.0f;
     while (tickClock >= TICK_SECONDS)
     {
         tickClock -= TICK_SECONDS;
-        HudTick(player, world);
+        HudPresentTick(player);
     }
 }
 

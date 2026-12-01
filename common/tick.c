@@ -53,6 +53,30 @@ int TickClockCount(const TickClock *clock)
     return clock->ticks;
 }
 
+void TickBodyGravity(TickBody *body, float gravity, float terminal)
+{
+    if (body == NULL) return;
+    body->vy -= gravity*TICK_SECONDS;
+    if (body->vy < -terminal) body->vy = -terminal;
+}
+
+void TickBodyMove(TickBody *body)
+{
+    if (body == NULL) return;
+    body->x += body->vx*TICK_SECONDS;
+    body->y += body->vy*TICK_SECONDS;
+    body->z += body->vz*TICK_SECONDS;
+}
+
+void TickBodyDamp(TickBody *body, float damping)
+{
+    float keep = 1.0f - damping;
+
+    if (body == NULL) return;
+    body->vx *= keep;
+    body->vz *= keep;
+}
+
 void TickInputStore(TickInput *input, float subtick)
 {
     if (input == NULL) return;

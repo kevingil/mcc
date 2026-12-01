@@ -1,5 +1,6 @@
 #include "tick.h"
 
+#include <math.h>
 #include <stdio.h>
 
 static int failures = 0;
@@ -78,11 +79,88 @@ static void TestInputSubtick(void)
     CHECK(TickInputSubtick(&input) == 0.25f);
 }
 
+static int Near(float a, float b)
+{
+    return fabsf(a - b) < 0.0001f;
+}
+
+// Same script at every rate: walk at 5 on x, jump once from the ground
+// (speed 8), then the shared gravity, move, and damping. Numbers match
+// the current player step. No window and no world.
+static void StepScript(TickBody *body, int *onGround)
+{
+    body->vx = 5.0f;
+    body->vz = 0.0f;
+    if (*onGround)
+    {
+        body->vy = 8.0f;
+        *onGround = 0;
+    }
+    TickBodyGravity(body, 20.0f, 50.0f);
+    TickBodyMove(body);
+    TickBodyDamp(body, 0.1f);
+}
+
+static void RunRate(float fps, int frames, int *ticks, TickBody *body)
+{
+    TickClock clock;
+    TickInput input;
+    int frame = 0;
+    int onGround = 1;
+
+    TickClockInit(&clock);
+    TickInputStore(&input, 0.0f);
+    body->x = 0.0f;
+    body->y = 2.0f;
+    body->z = 0.0f;
+    body->vx = 0.0f;
+    body->vy = 0.0f;
+    body->vz = 0.0f;
+    *ticks = 0;
+
+    for (frame = 0; frame < frames; frame++)
+    {
+        int steps = TickClockAdvance(&clock, 1.0f/fps, &input);
+        int step = 0;
+
+        for (step = 0; step < steps; step++) StepScript(body, &onGround);
+        *ticks += steps;
+    }
+}
+
+static void TestFrameRates(void)
+{
+    TickBody at30;
+    TickBody at60;
+    TickBody at144;
+    int ticks30 = 0;
+    int ticks60 = 0;
+    int ticks144 = 0;
+
+    RunRate(30.0f, 30, &ticks30, &at30);
+    RunRate(60.0f, 60, &ticks60, &at60);
+    RunRate(144.0f, 144, &ticks144, &at144);
+
+    CHECK(ticks30 == ticks60);
+    CHECK(ticks60 == ticks144);
+    CHECK(ticks30 == 20);
+    CHECK(Near(at30.x, at60.x) && Near(at60.x, at144.x));
+    CHECK(Near(at30.y, at60.y) && Near(at60.y, at144.y));
+    CHECK(Near(at30.z, at60.z) && Near(at60.z, at144.z));
+    CHECK(Near(at30.vx, at60.vx) && Near(at60.vx, at144.vx));
+    CHECK(Near(at30.vy, at60.vy) && Near(at60.vy, at144.vy));
+    CHECK(Near(at30.vz, at60.vz) && Near(at60.vz, at144.vz));
+    printf("frame rates 30/60/144: %d ticks, position %.4f %.4f %.4f, velocity %.4f %.4f %.4f\n",
+        ticks60, (double)at60.x, (double)at60.y, (double)at60.z,
+        (double)at60.vx, (double)at60.vy, (double)at60.vz);
+}
+
 int main(void)
 {
     TestTwentyTicks();
     TestCatchUpCap();
     TestInputSubtick();
+    TestFrameRates();
 
     if (failures == 0)
     {

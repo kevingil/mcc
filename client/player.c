@@ -186,10 +186,8 @@ void SetPlayerLook(Player* player, float yaw, float pitch) {
 }
 
 void UpdatePlayer(Player* player, VoxelWorld* world) {
-    if (BiomeTourActive()) {
-        BiomeHouseTourStep(player, GetFrameTime());
-        return;
-    }
+    // The tour writes the body. It steps on the tick, not this frame.
+    if (BiomeTourActive()) return;
 
     clickGrabbedMouse = false;
     HandlePlayerInput(player);
@@ -325,75 +323,80 @@ static bool PlayerInWater(Player* player, VoxelWorld* world) {
 }
 
 void UpdatePlayerPhysics(Player* player, VoxelWorld* world) {
-    float deltaTime = TICK_SECONDS;
+    TickBody body;
+    Vector3 verticalPos;
+    Vector3 horizontalPosX;
+    Vector3 horizontalPosZ;
+    float gravity;
 
-    if (BiomeTourActive()) return;
+    if (BiomeTourActive()) {
+        BiomeHouseTourStep(player, TICK_SECONDS);
+        return;
+    }
 
     player->inWater = PlayerInWater(player, world);
-    
-    // Apply gravity
-    ApplyGravity(player);
+    gravity = player->inWater ? GRAVITY*0.12f : GRAVITY;
+
+    body.x = player->position.x;
+    body.y = player->position.y;
+    body.z = player->position.z;
+    body.vx = player->velocity.x;
+    body.vy = player->velocity.y;
+    body.vz = player->velocity.z;
+
+    TickBodyGravity(&body, gravity, 50.0f);
+    if (player->inWater && (body.vy < -2.5f)) body.vy = -2.5f;
 
     if (player->inWater) {
-        player->velocity.x *= 0.55f;
-        player->velocity.z *= 0.55f;
-        if (IsKeyDown(KEY_SPACE)) player->velocity.y = 4.5f;
+        body.vx *= 0.55f;
+        body.vz *= 0.55f;
+        if (IsKeyDown(KEY_SPACE)) body.vy = 4.5f;
     }
-    
-    // Check collision and move player
-    Vector3 newPosition = Vector3Add(player->position, Vector3Scale(player->velocity, deltaTime));
-    
-    // Check Y collision (vertical)
-    Vector3 verticalPos = player->position;
-    verticalPos.y = newPosition.y;
+
+    TickBodyMove(&body);
+
+    verticalPos = player->position;
+    verticalPos.y = body.y;
     if (!CheckCollision(player, world, verticalPos)) {
         player->position.y = verticalPos.y;
         player->onGround = false;
     } else {
-        if (player->velocity.y < 0) {
-            player->onGround = true;
-        }
-        player->velocity.y = 0;
+        if (body.vy < 0.0f) player->onGround = true;
+        body.vy = 0.0f;
     }
-    
-    // Check X collision (horizontal)
-    Vector3 horizontalPosX = player->position;
-    horizontalPosX.x = newPosition.x;
+
+    horizontalPosX = player->position;
+    horizontalPosX.x = body.x;
     if (!CheckCollision(player, world, horizontalPosX)) {
         player->position.x = horizontalPosX.x;
     } else {
-        player->velocity.x = 0;
+        body.vx = 0.0f;
     }
-    
-    // Check Z collision (horizontal)
-    Vector3 horizontalPosZ = player->position;
-    horizontalPosZ.z = newPosition.z;
+
+    horizontalPosZ = player->position;
+    horizontalPosZ.z = body.z;
     if (!CheckCollision(player, world, horizontalPosZ)) {
         player->position.z = horizontalPosZ.z;
     } else {
-        player->velocity.z = 0;
+        body.vz = 0.0f;
     }
-    
-    // Apply damping
-    player->velocity.x *= (1.0f - MOVEMENT_DAMPING);
-    player->velocity.z *= (1.0f - MOVEMENT_DAMPING);
+
+    TickBodyDamp(&body, MOVEMENT_DAMPING);
+    player->velocity.x = body.vx;
+    player->velocity.y = body.vy;
+    player->velocity.z = body.vz;
 
     player->camera.position = Vector3Add(player->position, (Vector3){0, PLAYER_HEIGHT * 0.9f, 0});
 }
 
 void ApplyGravity(Player* player) {
-    float deltaTime = TICK_SECONDS;
+    TickBody body = { 0 };
     float gravity = player->inWater ? GRAVITY*0.12f : GRAVITY;
-    player->velocity.y -= gravity * deltaTime;
 
-    if (player->inWater && (player->velocity.y < -2.5f)) {
-        player->velocity.y = -2.5f;
-    }
-    
-    // Terminal velocity
-    if (player->velocity.y < -50.0f) {
-        player->velocity.y = -50.0f;
-    }
+    body.vy = player->velocity.y;
+    TickBodyGravity(&body, gravity, 50.0f);
+    if (player->inWater && (body.vy < -2.5f)) body.vy = -2.5f;
+    player->velocity.y = body.vy;
 }
 
 bool CheckCollision(Player* player, VoxelWorld* world, Vector3 newPosition) {

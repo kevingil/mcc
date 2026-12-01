@@ -33,4 +33,21 @@ int TickClockCount(const TickClock *clock);
 void TickInputStore(TickInput *input, float subtick);
 float TickInputSubtick(const TickInput *input);
 
+// One body step. Gravity and the move use TICK_SECONDS. The caller samples
+// input into vx/vz (and a jump into vy) before this, then resolves collision
+// between the move and the damping.
+typedef struct TickBody
+{
+    float x;
+    float y;
+    float z;
+    float vx;
+    float vy;
+    float vz;
+} TickBody;
+
+void TickBodyGravity(TickBody *body, float gravity, float terminal);
+void TickBodyMove(TickBody *body);
+void TickBodyDamp(TickBody *body, float damping);
+
 #endif

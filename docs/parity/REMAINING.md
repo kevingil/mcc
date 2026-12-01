@@ -21,9 +21,9 @@ These are in the tree. None of them closes the slice it touches.
 
 ## Simulation
 
-S01 and S02 are open. `UpdatePlayerPhysics` in `client/player.c` steps on `GetFrameTime()` with walk 5.0, sprint 8.0, gravity 20, and jump impulse 8. `PHYSICS.md` locks a 20 Hz tick, walk 4.317 blocks/s, sprint 5.612, sneak about 1.295, gravity 0.08, and a jump apex of 1.2522. Sneak, swim, and sleep hitboxes are absent. The standing box is already 0.6 by 1.8 with the camera at 1.62.
+S01 is done. S02 is open. `UpdatePlayerPhysics` in `client/player.c` steps once per tick with walk 5.0, sprint 8.0, gravity 20, and jump impulse 8. `PHYSICS.md` locks a 20 Hz tick, walk 4.317 blocks/s, sprint 5.612, sneak about 1.295, gravity 0.08, and a jump apex of 1.2522. Sneak, swim, and sleep hitboxes are absent. The standing box is already 0.6 by 1.8 with the camera at 1.62.
 
-`client/hud.c` runs its own 20 Hz clock for the attack indicator and air supply. That clock does not drive movement, fluids, or the world.
+Air supply and the attack cooldown advance on that same tick. Overlay fades in `client/hud.c` still use frame time.
 
 S03 is open. Solid versus air, plus a water check, is what collision uses. There is no hardness, blast resistance, light emission, or friction table.
 
@@ -77,7 +77,7 @@ S04 is open. Hotbar and storage counts exist, and `bucket` / `water_bucket` are 
 
 ## Fluids beyond water
 
-S10 is open. `client/water.c` spreads water seven steps and can form a source where two sources meet. Updates are a queue capped by `WATER_UPDATES_PER_TICK` (10), not one block per 5 ticks. Lava is absent. `PHYSICS.md` wants lava every 30 ticks in the overworld and every 10 in the Nether, and water that evaporates in the Nether. Swimming is the placeholder in `UpdatePlayerPhysics`: vertical velocity 4.5 while space is held, horizontal velocity multiplied by 0.55 per frame. `registry/SUMMARY.md` lists 5 fluids, water partial, lava missing.
+S10 is open. `client/water.c` spreads water seven steps and can form a source where two sources meet. Updates are a queue capped by `WATER_UPDATES_PER_TICK` (10), not one block per 5 ticks. Lava is absent. `PHYSICS.md` wants lava every 30 ticks in the overworld and every 10 in the Nether, and water that evaporates in the Nether. Swimming is the placeholder in `UpdatePlayerPhysics`: vertical velocity 4.5 while space is held, horizontal velocity multiplied by 0.55 per tick. `registry/SUMMARY.md` lists 5 fluids, water partial, lava missing.
 
 ## Nether and End as dimensions
 
