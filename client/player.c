@@ -1,4 +1,5 @@
 #include "player.h"
+#include "tick.h"
 #include <stddef.h>
 #include "gui.h"
 #include "net_session.h"
@@ -192,10 +193,10 @@ void UpdatePlayer(Player* player, VoxelWorld* world) {
 
     clickGrabbedMouse = false;
     HandlePlayerInput(player);
-    UpdatePlayerPhysics(player, world);
     UpdatePlayerInteraction(player, world);
-    
-    // Update camera position
+
+    // Body motion is UpdatePlayerPhysics, once per tick. This keeps the
+    // camera on the body for the frames between ticks.
     player->camera.position = Vector3Add(player->position, (Vector3){0, PLAYER_HEIGHT * 0.9f, 0});
 }
 
@@ -324,7 +325,9 @@ static bool PlayerInWater(Player* player, VoxelWorld* world) {
 }
 
 void UpdatePlayerPhysics(Player* player, VoxelWorld* world) {
-    float deltaTime = GetFrameTime();
+    float deltaTime = TICK_SECONDS;
+
+    if (BiomeTourActive()) return;
 
     player->inWater = PlayerInWater(player, world);
     
@@ -374,10 +377,12 @@ void UpdatePlayerPhysics(Player* player, VoxelWorld* world) {
     // Apply damping
     player->velocity.x *= (1.0f - MOVEMENT_DAMPING);
     player->velocity.z *= (1.0f - MOVEMENT_DAMPING);
+
+    player->camera.position = Vector3Add(player->position, (Vector3){0, PLAYER_HEIGHT * 0.9f, 0});
 }
 
 void ApplyGravity(Player* player) {
-    float deltaTime = GetFrameTime();
+    float deltaTime = TICK_SECONDS;
     float gravity = player->inWater ? GRAVITY*0.12f : GRAVITY;
     player->velocity.y -= gravity * deltaTime;
 

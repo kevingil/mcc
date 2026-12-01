@@ -439,14 +439,21 @@ void UpdateGameplayScreen(void)
         // Update world (chunk loading/unloading)
         UpdateVoxelWorld(&world, player.position);
 
-        // Sample input at the leftover fraction, then run whole ticks.
-        // UpdatePlayer is the simulation step. It does not receive frameInput.
+        // Look, clicks, and other one-frame input run every frame.
+        // Held movement is sampled again on each tick, then physics steps
+        // with a fixed tick, not this frame's delta. The subtick is not read.
         TickInputStore(&frameInput, TickClockPartial(&gameClock));
+        UpdatePlayer(&player, &world);
+        if (!BiomeTourActive())
         {
             int steps = TickClockAdvance(&gameClock, GetFrameTime(), &frameInput);
             int step = 0;
 
-            for (step = 0; step < steps; step++) UpdatePlayer(&player, &world);
+            for (step = 0; step < steps; step++)
+            {
+                HandlePlayerMovement(&player);
+                UpdatePlayerPhysics(&player, &world);
+            }
         }
         HudUpdate(&player, &world);
 

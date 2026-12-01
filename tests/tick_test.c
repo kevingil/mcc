@@ -57,24 +57,24 @@ static void TestInputSubtick(void)
     TickClock clock;
     TickInput input;
     int steps = 0;
-    int applied = 0;
-    int i = 0;
+    int before = 0;
     float frame = 0.0f;
 
     TickClockInit(&clock);
     TickInputStore(&input, 0.25f);
     frame = TICK_SECONDS*2.0f + TICK_SECONDS*0.25f;
+    before = TickClockCount(&clock);
     steps = TickClockAdvance(&clock, frame, &input);
-    for (i = 0; i < steps; i++) applied++;
 
     CHECK(steps == 2);
-    CHECK(applied == 2);
+    CHECK(TickClockCount(&clock) == before + steps);
     CHECK(TickInputSubtick(&input) == 0.25f);
     CHECK(TickClockPartial(&clock) > 0.2f);
     CHECK(TickClockPartial(&clock) < 0.3f);
 
     steps = TickClockAdvance(&clock, TICK_SECONDS*0.1f, &input);
     CHECK(steps == 0);
+    CHECK(TickClockCount(&clock) == before + 2);
     CHECK(TickInputSubtick(&input) == 0.25f);
 }
 
