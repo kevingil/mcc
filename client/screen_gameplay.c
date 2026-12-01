@@ -29,6 +29,7 @@
 #include "biomes.h"
 #include "hud.h"
 #include "gui.h"
+#include "tick.h"
 #include <GL/gl.h>
 #include <math.h>
 #include <stdio.h>
@@ -65,6 +66,8 @@ static int aimZ = 0;
 static int lookLock = 0;
 static float lockYaw = 0.0f;
 static float lockPitch = -0.45f;
+static TickClock gameClock;
+static TickInput frameInput;
 
 static int ColumnStandY(VoxelWorld *ground, int x, int z, int *standY)
 {
@@ -330,7 +333,9 @@ void InitGameplayScreen(void)
         }
         nextWorldSave = GetTime() + 20.0;
         savedWhilePaused = false;
-        
+        TickClockInit(&gameClock);
+        TickInputStore(&frameInput, 0.0f);
+
         // Initialize renderer
         InitVoxelRenderer();
         
@@ -433,9 +438,16 @@ void UpdateGameplayScreen(void)
         // Normal gameplay updates when not paused
         // Update world (chunk loading/unloading)
         UpdateVoxelWorld(&world, player.position);
-        
-        // Update player (handles input, physics, interaction)
-        UpdatePlayer(&player, &world);
+
+        // Sample input at the leftover fraction, then run whole ticks.
+        // UpdatePlayer is the simulation step. It does not receive frameInput.
+        TickInputStore(&frameInput, TickClockPartial(&gameClock));
+        {
+            int steps = TickClockAdvance(&gameClock, GetFrameTime(), &frameInput);
+            int step = 0;
+
+            for (step = 0; step < steps; step++) UpdatePlayer(&player, &world);
+        }
         HudUpdate(&player, &world);
 
         if (NetSessionIsInWorld())

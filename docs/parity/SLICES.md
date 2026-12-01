@@ -9,7 +9,7 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | Id | Slice | Status | Blocked by |
 | --- | --- | --- | --- |
 | S32 | Texture colors | TODO | |
-| S01 | Fixed tick | TODO | |
+| S01 | Fixed tick | DONE | |
 | S02 | Player movement | TODO | S01 |
 | S03 | Block properties | TODO | S02 |
 | S04 | Item stacks | TODO | S03 |
@@ -77,7 +77,7 @@ Out of scope: the chunk shader (S28), animated water (S29), and recoloring block
 
 ## S01: Fixed tick
 
-Status: TODO
+Status: DONE
 Blocked by: none
 Owns: `client/screen_gameplay.c`, `common/tick.c`, `common/tick.h`, `tests/tick_test.c`, `CMakeLists.txt`
 
@@ -85,10 +85,10 @@ The gameplay screen accumulates `GetFrameTime()` and calls the simulation at 20 
 
 Done when:
 
-- [ ] `tests/tick_test` steps 20 ticks and reports one second of simulation time.
-- [ ] An input keeps the subtick it was given. The tick still applies gameplay at the tick boundary.
-- [ ] The gameplay screen uses that stepper. `UpdatePlayer` is not on a raw frame delta for movement after S02, so this slice only has to introduce the clock and call the existing update from it.
-- [ ] `bash .agents/build.sh` succeeds.
+- [x] `tests/tick_test` steps 20 ticks and reports one second of simulation time.
+- [x] An input keeps the subtick it was given. The tick still applies gameplay at the tick boundary.
+- [x] The gameplay screen uses that stepper. `UpdatePlayer` is not on a raw frame delta for movement after S02, so this slice only has to introduce the clock and call the existing update from it.
+- [x] `bash .agents/build.sh` succeeds.
 
 Out of scope: changing walk speed, fluids, or the mesh.
 

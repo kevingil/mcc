@@ -31,6 +31,7 @@ FetchContent_MakeAvailable(raylib)
 # Our Project
 find_package(ZLIB REQUIRED)
 add_subdirectory(common)
+target_sources(opencraft_common PRIVATE ${CMAKE_SOURCE_DIR}/common/tick.c)
 
 add_executable(${PROJECT_NAME})
 add_subdirectory(client)
@@ -78,6 +79,9 @@ add_executable(session_test
 )
 target_include_directories(session_test PRIVATE server)
 target_link_libraries(session_test PRIVATE opencraft_common Threads::Threads)
+
+add_executable(tick_test tests/tick_test.c)
+target_link_libraries(tick_test PRIVATE opencraft_common)
 
 # Web Configurations
 if ("${PLATFORM}" STREQUAL "Web")
