@@ -14,7 +14,7 @@ The tree is three directories, not two.
 
 Singleplayer stays an in-process simulation. The dedicated server is a second binary that runs that same simulation without a window. The client already has a multiplayer screen. Every button on it except Cancel is disabled. `client/screen_multiplayer.c`.
 
-The server is for people hosting on a VPS. It is not a Mojang-compatible server. An official client cannot connect, and OpenCraft does not connect to one.
+The server is for people hosting on a VPS. It is not a server for the official clients of major voxel games. An official client cannot connect, and OpenCraft does not connect to one.
 
 ## Process
 

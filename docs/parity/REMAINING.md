@@ -1,6 +1,6 @@
 # Remaining Java Edition parity
 
-This is the remaining-work list for the behavior target in `docs/parity/README.md`: Java Edition 26.3, the OpenCraft protocol, Good Vibes art, and no Mojang assets. It is a gap list. It is not a claim that `kevin/cursor/ui-parity-biomes-b258` is finished.
+This is the remaining-work list for the behavior target in `docs/parity/README.md`: Java Edition 26.3, the OpenCraft protocol, Good Vibes art, and no assets from major voxel games. It is a gap list. It is not a claim that `kevin/cursor/ui-parity-biomes-b258` is finished.
 
 `docs/parity/README.md` ("What the client does today") is behind the client. These are already in the tree:
 
@@ -15,15 +15,15 @@ The slice queue in `docs/parity/SLICES.md` is still `TODO` except S25 (`PARTIAL`
 These are in the tree. None of them closes the slice it touches.
 
 - F3 lines use the game font, `0xE0E0E0` on a `0x90505050` band. The frame graph shows only while Alt is held. The debug screen still lies about block light, the day cycle, and sounds.
-- `RecolorBlockTile` in `client/voxel_renderer.c` shifts grass, dirt, sand, stone, leaves, planks, snow, ice, and water toward vanilla means at load time. The PNGs are unchanged. S32 is still open: there is no biome tint and no colormap.
+- `RecolorBlockTile` in `client/voxel_renderer.c` shifts grass, dirt, sand, stone, leaves, planks, snow, ice, and water toward Java Edition parity means at load time. The PNGs are unchanged. S32 is still open: there is no biome tint and no colormap.
 - Non-tour `BiomeAt` uses temperature, humidity, continentalness, erosion, and weirdness. Nether, End, and cave biomes stay off the overworld surface. Height follows continentalness and erosion, rivers carve to the waterline, and a snow line follows temperature. The tour is still one strip per biome.
 - `MCC_BIOME_TOUR` stamps one house per strip and walks the camera through the door. That is a tour prop, not a structure generator.
 
 ## Simulation
 
-S01 and S02 are open. `UpdatePlayerPhysics` in `client/player.c` steps on `GetFrameTime()` with walk 5.0, sprint 8.0, gravity 20, and jump impulse 8. `PHYSICS.md` locks a 20 Hz tick, walk 4.317 blocks/s, sprint 5.612, sneak about 1.295, gravity 0.08, and a jump apex of 1.2522. Sneak, swim, and sleep hitboxes are absent. The standing box is already 0.6 by 1.8 with the camera at 1.62.
+S01 is done. S02 is open. `UpdatePlayerPhysics` in `client/player.c` steps once per tick with walk 5.0, sprint 8.0, gravity 20, and jump impulse 8. `PHYSICS.md` locks a 20 Hz tick, walk 4.317 blocks/s, sprint 5.612, sneak about 1.295, gravity 0.08, and a jump apex of 1.2522. Sneak, swim, and sleep hitboxes are absent. The standing box is already 0.6 by 1.8 with the camera at 1.62.
 
-`client/hud.c` runs its own 20 Hz clock for the attack indicator and air supply. That clock does not drive movement, fluids, or the world.
+Air supply and the attack cooldown advance on that same tick. Overlay fades in `client/hud.c` still use frame time.
 
 S03 is open. Solid versus air, plus a water check, is what collision uses. There is no hardness, blast resistance, light emission, or friction table.
 
@@ -77,7 +77,7 @@ S04 is open. Hotbar and storage counts exist, and `bucket` / `water_bucket` are 
 
 ## Fluids beyond water
 
-S10 is open. `client/water.c` spreads water seven steps and can form a source where two sources meet. Updates are a queue capped by `WATER_UPDATES_PER_TICK` (10), not one block per 5 ticks. Lava is absent. `PHYSICS.md` wants lava every 30 ticks in the overworld and every 10 in the Nether, and water that evaporates in the Nether. Swimming is the placeholder in `UpdatePlayerPhysics`: vertical velocity 4.5 while space is held, horizontal velocity multiplied by 0.55 per frame. `registry/SUMMARY.md` lists 5 fluids, water partial, lava missing.
+S10 is open. `client/water.c` spreads water seven steps and can form a source where two sources meet. Updates are a queue capped by `WATER_UPDATES_PER_TICK` (10), not one block per 5 ticks. Lava is absent. `PHYSICS.md` wants lava every 30 ticks in the overworld and every 10 in the Nether, and water that evaporates in the Nether. Swimming is the placeholder in `UpdatePlayerPhysics`: vertical velocity 4.5 while space is held, horizontal velocity multiplied by 0.55 per tick. `registry/SUMMARY.md` lists 5 fluids, water partial, lava missing.
 
 ## Nether and End as dimensions
 
@@ -99,7 +99,7 @@ The parity slices on top of that path are still open:
 | S17 | A second player body. Other players are missing. |
 | S31 | `common/db` completion API and Kore `GET /health` on 8080. SQLite still steps on the server thread. |
 
-v1 in `SERVER.md` has no chat, encryption, or compression. Official Mojang clients stay out of scope.
+v1 in `SERVER.md` has no chat, encryption, or compression. Official clients of major voxel games stay out of scope.
 
 ## Sounds
 

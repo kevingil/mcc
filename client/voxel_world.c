@@ -50,8 +50,7 @@ void InitVoxelWorld(VoxelWorld* world) {
 
 void UpdateVoxelWorld(VoxelWorld* world, Vector3 playerPosition) {
     world->playerPosition = playerPosition;
-    UpdateWater(world);
-    
+
     // Load chunks around player
     LoadChunksAroundPlayer(world, playerPosition);
     

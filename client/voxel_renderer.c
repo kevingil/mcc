@@ -682,7 +682,7 @@ static Image HoneycombTile(void)
 }
 
 // Good Vibes bakes its own hues. At atlas load, move a tile's mean onto a
-// vanilla color and scale each pixel's offset from that mean so the detail
+// Java Edition parity color and scale each pixel's offset from that mean so the detail
 // stays. new = target + (pixel - average)*saturation, clamped to 0..255.
 // World, hotbar, and inventory share this atlas, so this is the only tint.
 typedef enum TileRecolorKind

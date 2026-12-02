@@ -29,6 +29,8 @@
 #include "biomes.h"
 #include "hud.h"
 #include "gui.h"
+#include "tick.h"
+#include "water.h"
 #include <GL/gl.h>
 #include <math.h>
 #include <stdio.h>
@@ -65,6 +67,8 @@ static int aimZ = 0;
 static int lookLock = 0;
 static float lockYaw = 0.0f;
 static float lockPitch = -0.45f;
+static TickClock gameClock;
+static TickInput frameInput;
 
 static int ColumnStandY(VoxelWorld *ground, int x, int z, int *standY)
 {
@@ -330,7 +334,9 @@ void InitGameplayScreen(void)
         }
         nextWorldSave = GetTime() + 20.0;
         savedWhilePaused = false;
-        
+        TickClockInit(&gameClock);
+        TickInputStore(&frameInput, 0.0f);
+
         // Initialize renderer
         InitVoxelRenderer();
         
@@ -343,7 +349,7 @@ void UpdateGameplayScreen(void)
 {
     framesCounter++;
     NoteFrameTime();
-    // Like vanilla, F3 toggles the debug screen on release unless it was used as a combo modifier.
+    // Like Java Edition parity, F3 toggles the debug screen on release unless it was used as a combo modifier.
     static bool f3Combo = false;
     if (IsKeyPressed(KEY_F3)) f3Combo = false;
     if (IsKeyDown(KEY_F3) && IsKeyPressed(KEY_F4))
@@ -433,9 +439,24 @@ void UpdateGameplayScreen(void)
         // Normal gameplay updates when not paused
         // Update world (chunk loading/unloading)
         UpdateVoxelWorld(&world, player.position);
-        
-        // Update player (handles input, physics, interaction)
+
+        // Look, clicks, and other one-frame input run every frame.
+        // Held movement is sampled again on each tick, then physics steps
+        // with a fixed tick, not this frame's delta. The subtick is not read.
+        TickInputStore(&frameInput, TickClockPartial(&gameClock));
         UpdatePlayer(&player, &world);
+        {
+            int steps = TickClockAdvance(&gameClock, GetFrameTime(), &frameInput);
+            int step = 0;
+
+            for (step = 0; step < steps; step++)
+            {
+                if (!BiomeTourActive()) HandlePlayerMovement(&player);
+                UpdatePlayerPhysics(&player, &world);
+                UpdateWater(&world);
+                HudGameTick(&player, &world);
+            }
+        }
         HudUpdate(&player, &world);
 
         if (NetSessionIsInWorld())

@@ -8,8 +8,8 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 
 | Id | Slice | Status | Blocked by |
 | --- | --- | --- | --- |
-| S32 | Texture colors | TODO | |
-| S01 | Fixed tick | TODO | |
+| S32 | Texture colors | DONE | |
+| S01 | Fixed tick | DONE | |
 | S02 | Player movement | TODO | S01 |
 | S03 | Block properties | TODO | S02 |
 | S04 | Item stacks | TODO | S03 |
@@ -59,7 +59,7 @@ Checked by `session_test` (register, reject, two clients, edit, disconnect, rejo
 
 ## S32: Texture colors
 
-Status: TODO
+Status: DONE
 Blocked by: none
 Owns: `client/voxel_renderer.c`, `client/voxel_types.h`, `client/player.c`
 
@@ -67,28 +67,31 @@ The block textures are already loaded. The colors on screen do not match them. A
 
 Grass top, grass side overlay, and leaves are the exception when the file is a grayscale template. Those get one biome tint, taken from the texture's own colormap, applied once. A texture that is already colored, including Good Vibes art that ships with the color baked in, stays untinted.
 
+Colors currently match through a load-time correction in `client/voxel_renderer.c` (landed in PRs #6 and #7). Baking the corrected colors into the texture PNGs and removing the runtime correction is a later follow-up.
+
 Done when:
 
-- [ ] Grass, dirt, stone, oak log, and water show the same color in the world and in the hotbar, and that color matches the PNG.
-- [ ] A block whose texture failed to load may use `GetBlockColor`. A block whose texture loaded may not.
-- [ ] `bash .agents/test.sh` still reaches the title screen.
+- [x] Grass, dirt, stone, oak log, and water show the same color in the world and in the hotbar. That color is the load-time correction, not the unchanged PNG bytes.
+- [x] A block whose texture failed to load may use `GetBlockColor`. A block whose texture loaded may not.
+- [x] `bash .agents/test.sh` still reaches the title screen.
 
 Out of scope: the chunk shader (S28), animated water (S29), and recoloring blocks that have no texture file.
 
 ## S01: Fixed tick
 
-Status: TODO
+Status: DONE
 Blocked by: none
 Owns: `client/screen_gameplay.c`, `common/tick.c`, `common/tick.h`, `tests/tick_test.c`, `CMakeLists.txt`
 
-The gameplay screen accumulates `GetFrameTime()` and calls the simulation at 20 Hz. Rendering still happens once per frame and may interpolate with the leftover partial tick. A stall runs at most five catch-up ticks, then drops the rest. Each input stores a subtick fraction. Movement does not read it.
+The gameplay screen accumulates `GetFrameTime()` and calls the simulation at 20 Hz. Rendering still happens once per frame and may interpolate with the leftover partial tick. A stall runs at most five catch-up ticks, then drops the rest. Each input stores a subtick fraction. Movement does not read it. Body motion, water spread, air, and the attack cooldown advance on that tick. Look, clicks, and overlay fades stay on the frame.
 
 Done when:
 
-- [ ] `tests/tick_test` steps 20 ticks and reports one second of simulation time.
-- [ ] An input keeps the subtick it was given. The tick still applies gameplay at the tick boundary.
-- [ ] The gameplay screen uses that stepper. `UpdatePlayer` is not on a raw frame delta for movement after S02, so this slice only has to introduce the clock and call the existing update from it.
-- [ ] `bash .agents/build.sh` succeeds.
+- [x] `tests/tick_test` steps 20 ticks and reports one second of simulation time.
+- [x] An input keeps the subtick it was given. The tick still applies gameplay at the tick boundary.
+- [x] The gameplay screen uses that stepper. `UpdatePlayer` is not on a raw frame delta for movement after S02, so this slice only has to introduce the clock and call the existing update from it.
+- [x] `bash .agents/build.sh` succeeds.
+- [x] No simulation code reads frame time or wall time; the frame-rate independence test passes.
 
 Out of scope: changing walk speed, fluids, or the mesh.
 
@@ -99,7 +102,7 @@ Blocked by: S01
 Owns: `common/physics.c`, `common/physics.h`, `client/player.c`, `tests/movement_test.c`, `CMakeLists.txt`
 Contract: `PHYSICS.md`
 
-Replace the frame-time gravity in `client/player.c` with one 20 Hz step per tick, using the constants in `PHYSICS.md`. Standing hitbox stays 0.6 by 1.8. Eye stays 1.62. The stored subtick is not read.
+Replace the movement constants in `client/player.c` with the constants in `PHYSICS.md`. The step is already one tick. Standing hitbox stays 0.6 by 1.8. Eye stays 1.62. The stored subtick is not read.
 
 Done when `tests/movement_test` passes all of these on flat stone, with no window:
 

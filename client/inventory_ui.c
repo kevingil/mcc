@@ -11,7 +11,7 @@
 
 // The three container screens: the player's own inventory with its 2x2 grid,
 // the crafting table, and the creative tabs. Slot positions, the click rules,
-// the drag spreading, and the draw order follow the vanilla screens.
+// the drag spreading, and the draw order follow the Java Edition parity screens.
 
 #define MENU_SLOT_MAX 64
 #define PICKER_MAX 512

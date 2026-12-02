@@ -1,6 +1,6 @@
 # World
 
-Numbers below are the vanilla dimension types from the 26.4 Snapshot 3 data pack (the same misode/mcmeta `data` branch as the registries). 26.3 uses the same heights and coordinate scales.
+Numbers below are the Java Edition parity dimension types from the 26.4 Snapshot 3 data pack (the same misode/mcmeta `data` branch as the registries). 26.3 uses the same heights and coordinate scales.
 
 ## Dimensions
 
@@ -36,7 +36,7 @@ Generation fills a chunk the first time it is requested. Edited chunks stay in `
 
 Render distance is `RENDER_DISTANCE` 8. That is a client setting, not a world property.
 
-The horizontal border is the vanilla default: the playable area is about 60 million blocks across, centered on the origin. The first server can reject travel past 30,000,000. It does not need the full border animation yet.
+The horizontal border is the Java Edition parity default: the playable area is about 60 million blocks across, centered on the origin. The first server can reject travel past 30,000,000. It does not need the full border animation yet.
 
 ## Light
 
@@ -52,7 +52,7 @@ Monster spawning later reads `monster_spawn_light_level` and `monster_spawn_bloc
 
 ## Clock and weather
 
-The overworld clock advances one tick per tick. Midnight is the vanilla night window the bed rule calls "when dark". The Nether and End do not advance time.
+The overworld clock advances one tick per tick. Midnight is the Java Edition parity night window the bed rule calls "when dark". The Nether and End do not advance time.
 
 Rain and thunder are a later system. They change sky color and the fluid tick in some biomes. They are not required for the daylight slice, which only has to move the sun color from the overworld sky and fog values above.
 
