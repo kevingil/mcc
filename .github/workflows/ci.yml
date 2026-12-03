@@ -1,0 +1,194 @@
+name: CI
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            runner: ubuntu-latest
+            os: linux
+            arch: x64
+            smoke: true
+            allow_failure: false
+          - name: Linux arm64
+            runner: ubuntu-24.04-arm
+            os: linux
+            arch: arm64
+            smoke: false
+            allow_failure: false
+          # POSIX sockets, pthreads, and unistd.h in the client, server, and
+          # common wire code. The job stays so that failure remains visible.
+          - name: Windows x64
+            runner: windows-latest
+            os: windows
+            arch: x64
+            smoke: false
+            allow_failure: true
+          - name: Windows arm64
+            runner: windows-11-arm
+            os: windows
+            arch: arm64
+            smoke: false
+            allow_failure: true
+          # macos-15-intel is the standard GitHub-hosted Intel label.
+          # macos-13 and macos-14 are retired.
+          - name: macOS arm64
+            runner: macos-latest
+            os: macos
+            arch: arm64
+            smoke: false
+            allow_failure: false
+          - name: macOS x64
+            runner: macos-15-intel
+            os: macos
+            arch: x64
+            smoke: false
+            allow_failure: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            pkg-config \
+            zlib1g-dev \
+            libsqlite3-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libasound2-dev
+          if [ "${{ matrix.smoke }}" = "true" ]; then
+            sudo apt-get install -y --no-install-recommends \
+              xvfb \
+              xdotool \
+              x11-utils \
+              imagemagick \
+              libgl1-mesa-dri
+          fi
+
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $triplet = 'x64-windows'
+          if ('${{ matrix.arch }}' -eq 'arm64') { $triplet = 'arm64-windows' }
+          if (-not $env:VCPKG_ROOT) { throw 'VCPKG_ROOT is not set on this image' }
+          & "$env:VCPKG_ROOT\vcpkg.exe" install "zlib:${triplet}" "sqlite3:${triplet}"
+
+      - name: Configure and build
+        if: runner.os != 'Windows'
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: Configure and build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $triplet = 'x64-windows'
+          if ('${{ matrix.arch }}' -eq 'arm64') { $triplet = 'arm64-windows' }
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=$triplet"
+          cmake --build build --config Release --parallel
+
+      - name: Headless tests
+        if: runner.os != 'Windows'
+        run: |
+          set -euo pipefail
+          run_one() {
+            name="$1"
+            candidate=""
+            for path in \
+              "build/${name}" \
+              "build/${name}.exe" \
+              "build/Release/${name}" \
+              "build/Release/${name}.exe"
+            do
+              if [ -f "$path" ]; then
+                candidate="$path"
+                break
+              fi
+            done
+            if [ -z "$candidate" ]; then
+              echo "missing ${name}" >&2
+              find build \( -name "${name}" -o -name "${name}.exe" \) >&2 || true
+              exit 1
+            fi
+            echo "running ${candidate}"
+            "${candidate}"
+          }
+          run_one tick_test
+          run_one session_test
+          run_one save_format_test
+
+      - name: Headless tests (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('tick_test', 'session_test', 'save_format_test')) {
+            $candidate = @("build/$name.exe", "build/Release/$name.exe", "build/$name") |
+              Where-Object { Test-Path $_ } |
+              Select-Object -First 1
+            if (-not $candidate) { throw "missing $name" }
+            Write-Host "running $candidate"
+            & $candidate
+          }
+
+      - name: Smoke test
+        if: matrix.smoke
+        run: |
+          set -euo pipefail
+          # About one run in three drops the second Enter on the title screen
+          # (measured on PR #8). Three attempts keep a consistent failure red.
+          ok=0
+          for attempt in 1 2 3; do
+            echo "smoke attempt ${attempt}"
+            if bash .agents/test.sh; then
+              ok=1
+              break
+            fi
+            echo "smoke attempt ${attempt} failed"
+          done
+          if [ "$ok" -ne 1 ]; then
+            echo "smoke test failed after 3 attempts" >&2
+            exit 1
+          fi
