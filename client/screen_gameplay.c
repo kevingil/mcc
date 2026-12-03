@@ -31,7 +31,11 @@
 #include "gui.h"
 #include "tick.h"
 #include "water.h"
-#include <GL/gl.h>
+#if defined(__APPLE__)
+    #include <OpenGL/gl.h>
+#else
+    #include <GL/gl.h>
+#endif
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>

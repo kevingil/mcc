@@ -76,6 +76,11 @@ static int ReadSalt(unsigned char salt[16])
 
 static int TryVec(sqlite3 *sqlite)
 {
+#if defined(__APPLE__)
+    /* Apple's SDK sqlite is built without sqlite3_load_extension. */
+    (void)sqlite;
+    return 0;
+#else
     const char *paths[5];
     int i = 0;
     const char *env = getenv("SQLITE_VEC_PATH");
@@ -101,6 +106,7 @@ static int TryVec(sqlite3 *sqlite)
     }
     sqlite3_enable_load_extension(sqlite, 0);
     return 0;
+#endif
 }
 
 static unsigned NewSeed(void)
