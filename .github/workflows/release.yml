@@ -4,9 +4,6 @@ on:
   push:
     tags:
       - "v*"
-  # Temporary: lets this pull request build the archives without a tag.
-  # Removed before review. Tag pushes are the only release trigger.
-  pull_request:
 
 permissions:
   contents: read
