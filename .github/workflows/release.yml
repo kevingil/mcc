@@ -85,8 +85,11 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $triplet = 'x64-windows'
           if ('${{ matrix.arch }}' -eq 'arm64') { $triplet = 'arm64-windows' }
-          if (-not $env:VCPKG_ROOT) { throw 'VCPKG_ROOT is not set on this image' }
-          & "$env:VCPKG_ROOT\vcpkg.exe" install "zlib:${triplet}" "sqlite3:${triplet}"
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root) { $root = 'C:\vcpkg' }
+          $vcpkg = Join-Path $root 'vcpkg.exe'
+          if (-not (Test-Path $vcpkg)) { throw "vcpkg.exe not found at $vcpkg" }
+          & $vcpkg install "zlib:${triplet}" "sqlite3:${triplet}"
 
       - name: Configure and build
         if: runner.os != 'Windows'
@@ -103,8 +106,10 @@ jobs:
           $PSNativeCommandUseErrorActionPreference = $true
           $triplet = 'x64-windows'
           if ('${{ matrix.arch }}' -eq 'arm64') { $triplet = 'arm64-windows' }
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root) { $root = 'C:\vcpkg' }
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release `
-            "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            "-DCMAKE_TOOLCHAIN_FILE=$root/scripts/buildsystems/vcpkg.cmake" `
             "-DVCPKG_TARGET_TRIPLET=$triplet"
           cmake --build build --config Release --parallel
 
