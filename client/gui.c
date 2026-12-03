@@ -6,6 +6,8 @@
 
 #if defined(PLATFORM_WEB) || defined(PLATFORM_ANDROID)
     #include <GLES2/gl2.h>
+#elif defined(__APPLE__)
+    #include <OpenGL/gl.h>
 #else
     #include <GL/gl.h>
 #endif

@@ -1,0 +1,287 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    continue-on-error: ${{ matrix.allow_failure }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64
+            runner: ubuntu-latest
+            os: linux
+            arch: x64
+            allow_failure: false
+          - name: Linux arm64
+            runner: ubuntu-24.04-arm
+            os: linux
+            arch: arm64
+            allow_failure: false
+          # POSIX sockets, pthreads, and unistd.h in the client, server, and
+          # common wire code. The job stays so that failure remains visible.
+          - name: Windows x64
+            runner: windows-latest
+            os: windows
+            arch: x64
+            allow_failure: true
+          - name: Windows arm64
+            runner: windows-11-arm
+            os: windows
+            arch: arm64
+            allow_failure: true
+          - name: macOS arm64
+            runner: macos-latest
+            os: macos
+            arch: arm64
+            allow_failure: false
+          - name: macOS x64
+            runner: macos-15-intel
+            os: macos
+            arch: x64
+            allow_failure: false
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Install Linux dependencies
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential \
+            cmake \
+            pkg-config \
+            zlib1g-dev \
+            libsqlite3-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libx11-dev \
+            libxrandr-dev \
+            libxi-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxkbcommon-dev \
+            libwayland-dev \
+            libasound2-dev
+
+      - name: Install Windows dependencies
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $triplet = 'x64-windows'
+          if ('${{ matrix.arch }}' -eq 'arm64') { $triplet = 'arm64-windows' }
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root) { $root = 'C:\vcpkg' }
+          $vcpkg = Join-Path $root 'vcpkg.exe'
+          if (-not (Test-Path $vcpkg)) { throw "vcpkg.exe not found at $vcpkg" }
+          & $vcpkg install "zlib:${triplet}" "sqlite3:${triplet}"
+
+      - name: Configure and build
+        if: runner.os != 'Windows'
+        run: |
+          set -euo pipefail
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --config Release --parallel
+
+      - name: Configure and build (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $triplet = 'x64-windows'
+          if ('${{ matrix.arch }}' -eq 'arm64') { $triplet = 'arm64-windows' }
+          $root = $env:VCPKG_INSTALLATION_ROOT
+          if (-not $root) { $root = 'C:\vcpkg' }
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release `
+            "-DCMAKE_TOOLCHAIN_FILE=$root/scripts/buildsystems/vcpkg.cmake" `
+            "-DVCPKG_TARGET_TRIPLET=$triplet"
+          cmake --build build --config Release --parallel
+
+      - name: Headless tests
+        if: runner.os != 'Windows'
+        run: |
+          set -euo pipefail
+          run_one() {
+            name="$1"
+            candidate=""
+            for path in \
+              "build/${name}" \
+              "build/${name}.exe" \
+              "build/Release/${name}" \
+              "build/Release/${name}.exe"
+            do
+              if [ -f "$path" ]; then
+                candidate="$path"
+                break
+              fi
+            done
+            if [ -z "$candidate" ]; then
+              echo "missing ${name}" >&2
+              exit 1
+            fi
+            echo "running ${candidate}"
+            "${candidate}"
+          }
+          run_one tick_test
+          run_one session_test
+          run_one save_format_test
+
+      - name: Headless tests (Windows)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          foreach ($name in @('tick_test', 'session_test', 'save_format_test')) {
+            $candidate = @("build/$name.exe", "build/Release/$name.exe", "build/$name") |
+              Where-Object { Test-Path $_ } |
+              Select-Object -First 1
+            if (-not $candidate) { throw "missing $name" }
+            Write-Host "running $candidate"
+            & $candidate
+          }
+
+      - name: Package
+        shell: bash
+        run: |
+          set -euo pipefail
+          find_bin() {
+            name="$1"
+            for path in \
+              "build/mcc/${name}" \
+              "build/mcc/${name}.exe" \
+              "build/mcc/Release/${name}" \
+              "build/mcc/Release/${name}.exe" \
+              "build/server/${name}" \
+              "build/server/${name}.exe" \
+              "build/server/Release/${name}" \
+              "build/server/Release/${name}.exe" \
+              "build/${name}" \
+              "build/${name}.exe" \
+              "build/Release/${name}" \
+              "build/Release/${name}.exe"
+            do
+              if [ -f "$path" ]; then
+                printf '%s\n' "$path"
+                return 0
+              fi
+            done
+            echo "could not find ${name}" >&2
+            exit 1
+          }
+          client="$(find_bin mcc)"
+          server="$(find_bin opencraft-server)"
+          res="$(dirname "$client")/resources"
+          if [ ! -d "$res" ]; then
+            res="client/resources"
+          fi
+          if [ ! -d "$res" ]; then
+            echo "could not find resources" >&2
+            exit 1
+          fi
+          ref="${GITHUB_REF_NAME//\//-}"
+          base="opencraft-${ref}-${{ matrix.os }}-${{ matrix.arch }}"
+          stage="dist/stage"
+          rm -rf dist
+          mkdir -p "$stage"
+          cp "$client" "$stage/"
+          cp "$server" "$stage/"
+          cp -a "$res" "$stage/resources"
+          for dir in "$(dirname "$client")" "$(dirname "$server")"; do
+            find "$dir" -maxdepth 1 -type f \( -name '*.dll' -o -name '*.dylib' \) -exec cp {} "$stage/" \;
+          done
+          if [ "${{ matrix.os }}" = "windows" ]; then
+            (cd "$stage" && tar -a -cf "../${base}.zip" .)
+          else
+            tar -C "$stage" -czf "dist/${base}.tar.gz" .
+          fi
+          rm -rf "$stage"
+          find dist -type f -print
+
+      - name: Upload package
+        uses: actions/upload-artifact@v7
+        with:
+          name: opencraft-${{ matrix.os }}-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: Draft release
+    needs: package
+    if: startsWith(github.ref, 'refs/tags/v') && needs.package.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download packages
+        uses: actions/download-artifact@v8
+        with:
+          pattern: opencraft-*
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          ref="${GITHUB_REF_NAME//\//-}"
+          required=(
+            "opencraft-${ref}-linux-x64.tar.gz"
+            "opencraft-${ref}-linux-arm64.tar.gz"
+            "opencraft-${ref}-macos-arm64.tar.gz"
+            "opencraft-${ref}-macos-x64.tar.gz"
+          )
+          for name in "${required[@]}"; do
+            if [ ! -f "$name" ]; then
+              echo "missing required archive ${name}" >&2
+              ls -la >&2
+              exit 1
+            fi
+          done
+          shopt -s nullglob
+          archives=( *.tar.gz *.zip )
+          for archive in "${archives[@]}"; do
+            echo "---- ${archive}"
+            if [[ "$archive" == *.zip ]]; then
+              listing="$(unzip -l "$archive")"
+            else
+              listing="$(tar -tzf "$archive")"
+            fi
+            printf '%s\n' "$listing" | sed -n '1,20p'
+            printf '%s\n' "$listing" | grep -q 'mcc'
+            printf '%s\n' "$listing" | grep -q 'opencraft-server'
+            printf '%s\n' "$listing" | grep -q 'resources/'
+          done
+          sha256sum -- "${archives[@]}" | tee SHA256SUMS
+
+      - name: Create draft release
+        uses: softprops/action-gh-release@v3
+        with:
+          draft: true
+          fail_on_unmatched_files: true
+          generate_release_notes: true
+          files: |
+            dist/*.tar.gz
+            dist/*.zip
+            dist/SHA256SUMS
+          body: |
+            Draft only. Review the archives and SHA256SUMS, then publish.
+
+            Each archive contains the `mcc` client, `opencraft-server`, and `resources/`. Run the client from the extracted directory so `resources/` resolves.
+
+            Windows archives are attached only when that platform built. GitHub-hosted runners have no NVIDIA, AMD, or Intel GPU, so these binaries are not a driver test.
