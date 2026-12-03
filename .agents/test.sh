@@ -72,15 +72,17 @@ awk -v m="$TITLE_MEAN" 'BEGIN { if (m+0 < 0.05) exit 1 }' \
 echo "title mean=$TITLE_MEAN"
 
 # XTEST key events (no --window) are what GLFW treats as real input.
+# IsKeyPressed is true only while the key is still down at the poll, so a tap
+# shorter than the frame never registers. Hold long enough for a slow frame.
 # One Enter opens the world list. The next Enter plays the selected world.
 # Do not send a third Enter: in game that leaves the world.
 loaded=0
 xdotool windowfocus --sync "$WID"
-xdotool key --clearmodifiers Return
-# The fade into the world list is about a second. A second Enter during it is dropped.
+xdotool key --delay 1000 --clearmodifiers Return
+# The fade into the world list is about 1.2s. An Enter during it is dropped.
 sleep 2.5
 xdotool windowfocus --sync "$WID"
-xdotool key --clearmodifiers Return
+xdotool key --delay 1000 --clearmodifiers Return
 sleep 1.2
 if grep -q "Block textures loaded" "$OUT_DIR/game.log"; then
   loaded=1

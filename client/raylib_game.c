@@ -201,11 +201,15 @@ static void TransitionToScreen(int screen)
 }
 
 // Update transition effect (fade-in, fade-out)
+// 3.0/s in and 1.2/s out are the old per-frame steps (+0.05, -0.02) at 60 fps.
+// Wall-clock duration stays put when a frame runs long.
 static void UpdateTransition(void)
 {
+    float dt = GetFrameTime();
+
     if (!transFadeOut)
     {
-        transAlpha += 0.05f;
+        transAlpha += 3.0f*dt;
 
         // NOTE: Due to float internal representation, condition jumps on 1.0f instead of 1.05f
         // For that reason we compare against 1.01f, to avoid last frame loading stop
@@ -247,7 +251,7 @@ static void UpdateTransition(void)
     }
     else  // Transition fade out logic
     {
-        transAlpha -= 0.02f;
+        transAlpha -= 1.2f*dt;
 
         if (transAlpha < -0.01f)
         {
