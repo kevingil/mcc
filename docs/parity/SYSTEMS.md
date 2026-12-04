@@ -9,7 +9,7 @@ Registries list ids. This file lists the systems an id plugs into. Status is for
 | System | Status | Now | First slice |
 | --- | --- | --- | --- |
 | Fixed 20 Hz tick, partial tick for drawing, stored subtick | missing | Frame-time integration in `client/player.c` | S01 |
-| Player movement and jump | partial | Walk, sprint, sneak, and jump match on flat stone. Sneak box, ice, and water current are later | S02 |
+| Player movement and jump | partial | Walk, sprint, sneak, and jump match on flat stone. Sneaking does not stop at a ledge. Sneak box, ice, and water current are later | S02 |
 | Block properties | missing | Solid versus air, plus a water check | S03 |
 | Item stacks | partial | Cubes and two bucket types share `BlockType` | S04 |
 | Breaking and drops | missing | A click deletes the cube | S05 |

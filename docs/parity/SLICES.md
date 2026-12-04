@@ -106,7 +106,7 @@ Replace the movement constants in `client/player.c` with the constants in `PHYSI
 
 Done when `tests/movement_test` passes all of these on flat stone, with no window:
 
-- [x] Five seconds of forward input covers 4.317 * 5 blocks, within 1%.
+- [x] After a one-second run-up, five seconds of forward input covers 4.317*5 blocks, within 1%. From rest the first five seconds cover about 1.2% less, as acceleration predicts.
 - [x] Sprint covers 5.612 blocks/s, within 1%.
 - [x] Sneak covers 1.295 blocks/s, within 1%.
 - [x] A jump reaches 1.2522 blocks, within 0.01.
