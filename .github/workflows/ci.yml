@@ -138,45 +138,14 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           set -euo pipefail
-          run_one() {
-            name="$1"
-            candidate=""
-            for path in \
-              "build/${name}" \
-              "build/${name}.exe" \
-              "build/Release/${name}" \
-              "build/Release/${name}.exe"
-            do
-              if [ -f "$path" ]; then
-                candidate="$path"
-                break
-              fi
-            done
-            if [ -z "$candidate" ]; then
-              echo "missing ${name}" >&2
-              find build \( -name "${name}" -o -name "${name}.exe" \) >&2 || true
-              exit 1
-            fi
-            echo "running ${candidate}"
-            "${candidate}"
-          }
-          run_one tick_test
-          run_one session_test
-          run_one save_format_test
+          ctest --test-dir build --output-on-failure --no-tests=error
 
       - name: Headless tests (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
-          foreach ($name in @('tick_test', 'session_test', 'save_format_test')) {
-            $candidate = @("build/$name.exe", "build/Release/$name.exe", "build/$name") |
-              Where-Object { Test-Path $_ } |
-              Select-Object -First 1
-            if (-not $candidate) { throw "missing $name" }
-            Write-Host "running $candidate"
-            & $candidate
-          }
+          ctest --test-dir build -C Release --output-on-failure --no-tests=error
 
       - name: Smoke test
         if: matrix.smoke

@@ -31,7 +31,9 @@ FetchContent_MakeAvailable(raylib)
 # Our Project
 find_package(ZLIB REQUIRED)
 add_subdirectory(common)
-target_sources(opencraft_common PRIVATE ${CMAKE_SOURCE_DIR}/common/tick.c)
+target_sources(opencraft_common PRIVATE
+    ${CMAKE_SOURCE_DIR}/common/tick.c
+    ${CMAKE_SOURCE_DIR}/common/physics.c)
 
 add_executable(${PROJECT_NAME})
 add_subdirectory(client)
@@ -82,6 +84,18 @@ target_link_libraries(session_test PRIVATE opencraft_common Threads::Threads)
 
 add_executable(tick_test tests/tick_test.c)
 target_link_libraries(tick_test PRIVATE opencraft_common)
+
+add_executable(movement_test tests/movement_test.c)
+target_link_libraries(movement_test PRIVATE opencraft_common)
+if(NOT WIN32)
+    target_link_libraries(movement_test PRIVATE m)
+endif()
+
+enable_testing()
+add_test(NAME tick_test COMMAND tick_test)
+add_test(NAME session_test COMMAND session_test)
+add_test(NAME save_format_test COMMAND save_format_test)
+add_test(NAME movement_test COMMAND movement_test)
 
 # Web Configurations
 if ("${PLATFORM}" STREQUAL "Web")
