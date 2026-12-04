@@ -67,7 +67,9 @@ S20 is open. `DrawStatusBars` in `client/hud.c` always draws ten full hearts and
 
 ## Redstone
 
-S33 is open. `BLOCK_REDSTONE_ORE` and `BLOCK_REDSTONE_BLOCK` are full cubes. The creative "Redstone Blocks" tab lists `BLOCK_REDSTONE_BLOCK`. There is no dust, repeater, comparator, piston, or signal. `PHYSICS.md` says redstone schedules on the same 20 Hz clock as fluids, and that clock is S01. S33 is that signal: `redstone_block` and a lever, wire from 15 down to 0, and `redstone_lamp`, on that tick. Repeaters, comparators, pistons, observers, and quasi-connectivity are later slices.
+S33 is open. `BLOCK_REDSTONE_ORE` and `BLOCK_REDSTONE_BLOCK` are full cubes. The creative "Redstone Blocks" tab lists `BLOCK_REDSTONE_BLOCK`. There is no dust, repeater, comparator, piston, or signal. `PHYSICS.md` says redstone schedules on the same 20 Hz clock as fluids, and that clock is S01. S33 is that signal: `redstone_block` and a lever, wire from 15 down to 0, and `redstone_lamp`, on one pass per tick. S34 is the torch. S35 is the repeater. S36 is memory and a clock. S37 is the computer proof.
+
+**Redstone goal.** S34 through S36 give NOT, AND, OR, memory, and a clock. That is enough to build a computer, and the S37 test proves it. One update pass per 20 Hz tick, in a fixed order, keeps each run the same. Comparators and pistons stay later slices and are not required for this goal.
 
 ## Block states and non-cube blocks
 

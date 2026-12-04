@@ -19,6 +19,10 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | S08 | World height | TODO | S03 |
 | S09 | Stairs and door state | TODO | S08 |
 | S33 | Redstone signal | TODO | S03, S09 |
+| S34 | Redstone torch | TODO | S33 |
+| S35 | Repeater | TODO | S34 |
+| S36 | Memory and clock | TODO | S34, S35 |
+| S37 | Redstone computer | TODO | S36 |
 | S10 | Lava | TODO | S01, S09 |
 | S11 | Daylight | TODO | S07 |
 | S12 | Headless server | TODO | S02, S04 |
@@ -234,7 +238,7 @@ Blocked by: S03, S09
 Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `common/block_props.c`, `common/block_props.h`, `client/screen_gameplay.c`, `tests/redstone_test.c`, `CMakeLists.txt`
 Contract: `PHYSICS.md`
 
-`redstone_block` powers adjacent `redstone_wire` at strength 15. The wire carries that strength down to 0, one less per block. A lever is a powered bit in the S09 state: on feeds 15 into wire beside it, off feeds 0. `redstone_lamp` beside one wire is on when that wire is 1 or more and off when it is 0. The wire is not solid, and its collision is not a full cube. Those two flags live in the S03 table. `PHYSICS.md` schedules redstone on the same 20 Hz tick as fluids. One call per tick applies a straight line. The test steps that call.
+`redstone_block` powers adjacent `redstone_wire` at strength 15. The wire carries that strength down to 0, one less per block. The wire does not invert. S34 adds `redstone_torch` on this same pass, and that torch is the NOT gate. A lever is a powered bit in the S09 state: on feeds 15 into wire beside it, off feeds 0. `redstone_lamp` beside one wire is on when that wire is 1 or more and off when it is 0. The wire is not solid, and its collision is not a full cube. Those two flags live in the S03 table. `PHYSICS.md` schedules redstone on the same 20 Hz tick as fluids. One pass per tick applies a straight line. The test steps that pass.
 
 Done when:
 
@@ -245,7 +249,90 @@ Done when:
 - [ ] `redstone_block`, `redstone_wire`, `redstone_lamp`, and `lever` in `registry/blocks.md` are `partial`.
 - [ ] `bash .agents/build.sh` succeeds.
 
-Out of scope: repeaters, comparators, pistons, observers, and quasi-connectivity. Those are later slices. Buttons and redstone torches, until `PHYSICS.md` records their timings. Lamp light, which stays on the S07 table. A wire mesh and a new hardness. `redstone_ore` stays a cube.
+Out of scope: `redstone_torch` (S34). The repeater (S35). Comparators, pistons, observers, and quasi-connectivity, which stay later slices. Buttons, until `PHYSICS.md` records a press length. Lamp light, which stays on the S07 table. A wire mesh and a new hardness. `redstone_ore` stays a cube.
+
+## S34: Redstone torch
+
+Status: TODO
+Blocked by: S33
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `docs/parity/PHYSICS.md`, `tests/redstone_torch_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`redstone_torch` is the NOT gate. Lit, it outputs 15. Unlit, it outputs 0. It reads the block it is attached to.
+
+The S33 call is the only redstone pass in a tick. Torches read their inputs from the start of that tick, then write outputs. Repeaters, when S35 adds them, use that same read. Cells are visited in increasing y, then z, then x. Wires recompute after that write: a cell beside a source is 15, each step away is one less, and a merge keeps the higher strength. A straight line from S33 still finishes inside the pass. The same start state and the same inputs give the same result on every run.
+
+Burnout is not in `PHYSICS.md`. This slice adds the Java Edition parity burnout counts there. The test uses those counts.
+
+NOT is one torch, read after one tick. OR is two inputs merged on one wire, off only when both are off, read after one tick. AND is two torches, their outputs merged, and a third torch on that wire, read after two ticks.
+
+Done when:
+
+- [ ] `tests/redstone_torch_test` checks the NOT, OR, and AND truth tables with no window.
+- [ ] NOT is off only when its input is on. OR is off only when both inputs are off. AND is on only when both inputs are on.
+- [ ] `PHYSICS.md` records the burnout counts, and the test burns a torch out and back with those counts.
+- [ ] Two runs from the same start state match after the same ticks.
+- [ ] `redstone_torch` in `registry/blocks.md` is `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: `redstone_wall_torch`. The repeater (S35). Comparators, pistons, observers, and quasi-connectivity. Block light from the torch, which stays on the S07 table. A torch mesh.
+
+## S35: Repeater
+
+Status: TODO
+Blocked by: S34
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `docs/parity/PHYSICS.md`, `tests/repeater_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+The repeater is a diode on the S34 pass. Delay is 1, 2, 3, or 4 ticks, stored as block state. The output on tick t is the input from t minus that delay, refreshed: strength 1 or more becomes 15, and 0 stays 0. Signal enters the back and leaves the front. A signal into the front does not pass. A second repeater whose output points at the side locks the first. While that side output is on, the locked repeater keeps its output. This slice writes the delay, the refresh, the diode, and the lock into `PHYSICS.md`.
+
+Done when:
+
+- [ ] `tests/repeater_test` checks the delay and the refresh with no window.
+- [ ] Delays 1, 2, 3, and 4 each change the output on that tick and not earlier.
+- [ ] An input of 1 refreshes to 15. An input of 0 stays 0.
+- [ ] A signal into the front leaves the output at 0.
+- [ ] While locked, a changed input does not change the output. After the lock drops, the new input arrives at the end of the delay.
+- [ ] `repeater` in `registry/blocks.md` is `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: comparators, pistons, observers, and quasi-connectivity. A repeater mesh.
+
+## S36: Memory and clock
+
+Status: TODO
+Blocked by: S34, S35
+Owns: `common/redstone.c`, `common/redstone.h`, `tests/redstone_memory_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+An RS latch is two torches, each reading the other. Set turns the output on. Reset turns it off. After set drops, the output stays on. The clock is one torch whose output feeds a repeater, and that repeater's output feeds the torch input. The repeater delay is D ticks, from 1 to 4. On the S34 pass, the torch output on tick t is the inverse of the repeater output on tick t-1, and the repeater output on tick t is the torch output from tick t-D. The output flips every D+1 ticks, so the period is `2*(D+1)` ticks.
+
+Done when:
+
+- [ ] `tests/redstone_memory_test` checks the latch and the clock with no window.
+- [ ] The test holds set for two ticks. After set drops, the output stays on for eight further ticks. After reset, it stays off for eight further ticks.
+- [ ] A clock at D=1 and at D=4 has period `2*(D+1)` ticks.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: comparators, pistons, observers, and quasi-connectivity. The saved computer is S37.
+
+## S37: Redstone computer
+
+Status: TODO
+Blocked by: S36
+Owns: `tests/redstone_computer_test.c`, `tests/fixtures/redstone_counter.txt`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+This slice is the proof that S34 through S36 can build a computer. The fixture is a 2-bit counter made from the S36 latch and clock. The test loads that file and checks the bits over N ticks. The counter starts at 0 and adds 1, mod 4, at each period boundary. The period is `2*(D+1)` from S36. D is the repeater setting in the fixture. N is four periods. The file is the test's own layout, not a world region.
+
+Done when:
+
+- [ ] `tests/redstone_computer_test` loads the fixture and checks the counter with no window.
+- [ ] After each period the value matches the count. After four periods the value is 0 again.
+- [ ] A second run of the same fixture matches the first on every tick.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: comparators, pistons, observers, and quasi-connectivity. Those stay later slices. They are not required for this proof.
 
 ## S10: Lava
 
