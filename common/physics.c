@@ -183,22 +183,9 @@ static void MoveVertical(PhysicsBody *body, PhysicsSolidFn solid, void *user)
 static void MoveHorizontal(PhysicsBody *body, int axis, int sneak, PhysicsSolidFn solid, void *user)
 {
     float delta = (axis == 0) ? body->vx : body->vz;
-    float destX = body->x;
-    float destZ = body->z;
     float scale = 0.0f;
 
     if (delta == 0.0f) return;
-    if (axis == 0) destX = body->x + delta;
-    else destZ = body->z + delta;
-
-    // Sneaking stops at the last ground instead of walking off a ledge.
-    if (sneak && body->onGround && ClearAt(destX, body->y, destZ, solid, user) &&
-        !Supported(destX, body->y, destZ, solid, user))
-    {
-        if (axis == 0) body->vx = 0.0f;
-        else body->vz = 0.0f;
-        return;
-    }
 
     scale = SweepAxis(body->x, body->y, body->z, axis, delta, solid, user);
     if (scale >= 1.0f)

@@ -30,14 +30,6 @@ static int SolidWall(int x, int y, int z, void *user)
     return 0;
 }
 
-// Floor only for blocks with x <= 3, so sneaking can reach a ledge.
-static int SolidLedge(int x, int y, int z, void *user)
-{
-    (void)z;
-    (void)user;
-    return (y == 0) && (x <= 3);
-}
-
 static void Reset(PhysicsBody *body, float x, float z)
 {
     body->x = x;
@@ -208,23 +200,6 @@ static void TestAirFriction(void)
     CHECK(fabsf(body.vx - PHYSICS_AIR_FRICTION) <= 0.0001f);
 }
 
-static void TestSneakLedge(void)
-{
-    PhysicsBody body;
-    int i = 0;
-
-    Reset(&body, 3.2f, 0.5f);
-    for (i = 0; i < 100; i++)
-    {
-        PhysicsStep(&body, 1.0f, 0.0f, 0, 1, 0, SolidLedge, NULL);
-    }
-
-    printf("sneak ledge feet y %.4f x %.4f\n", (double)body.y, (double)body.x);
-    CHECK(body.x > 3.4f);
-    CHECK(body.y > 0.9f);
-    CHECK(body.y < 1.25f);
-}
-
 int main(void)
 {
     TestWalk();
@@ -233,7 +208,6 @@ int main(void)
     TestJump();
     TestWall();
     TestAirFriction();
-    TestSneakLedge();
 
     if (failures == 0)
     {
