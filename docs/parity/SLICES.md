@@ -10,7 +10,7 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | --- | --- | --- | --- |
 | S32 | Texture colors | DONE | |
 | S01 | Fixed tick | DONE | |
-| S02 | Player movement | TODO | S01 |
+| S02 | Player movement | DOING | S01 |
 | S03 | Block properties | TODO | S02 |
 | S04 | Item stacks | TODO | S03 |
 | S05 | Breaking dirt, stone, and oak logs | TODO | S02, S04 |
@@ -97,7 +97,7 @@ Out of scope: changing walk speed, fluids, or the mesh.
 
 ## S02: Player movement
 
-Status: TODO
+Status: DOING
 Blocked by: S01
 Owns: `common/physics.c`, `common/physics.h`, `client/player.c`, `tests/movement_test.c`, `CMakeLists.txt`
 Contract: `PHYSICS.md`
