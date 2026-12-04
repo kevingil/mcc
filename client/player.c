@@ -1,4 +1,5 @@
 #include "player.h"
+#include "physics.h"
 #include "tick.h"
 #include <stddef.h>
 #include "gui.h"
@@ -13,12 +14,9 @@
 //----------------------------------------------------------------------------------
 // Constants
 //----------------------------------------------------------------------------------
-#define GRAVITY 20.0f
-#define JUMP_VELOCITY 8.0f
 #define PLAYER_HEIGHT 1.8f
 #define PLAYER_WIDTH 0.6f
 #define REACH_DISTANCE 5.0f
-#define MOVEMENT_DAMPING 0.1f
 
 typedef struct {
     BlockType block;
@@ -40,6 +38,13 @@ static const StarterStack starterKit[] = {
 
 static bool clickGrabbedMouse = false;
 
+// Sampled by HandlePlayerMovement and consumed by the tick step.
+static float moveWishX = 0.0f;
+static float moveWishZ = 0.0f;
+static int moveSprint = 0;
+static int moveSneak = 0;
+static int moveJump = 0;
+
 //----------------------------------------------------------------------------------
 // Player Functions
 //----------------------------------------------------------------------------------
@@ -53,10 +58,10 @@ void InitPlayer(Player* player, Vector3 startPosition) {
     player->yaw = 0.0f;     // Facing negative Z (forward)
     player->pitch = 0.0f;   // Looking straight ahead
     
-    // Movement settings
-    player->walkSpeed = 5.0f;
-    player->runSpeed = 8.0f;
-    player->jumpHeight = JUMP_VELOCITY;
+    // Published rates. The tick step reads physics.h, not these fields.
+    player->walkSpeed = 4.317f;
+    player->runSpeed = 5.612f;
+    player->jumpHeight = PHYSICS_JUMP;
     player->mouseSensitivity = 0.003f;
     
     // Initialize camera
@@ -203,7 +208,6 @@ void HandlePlayerInput(Player* player) {
     bool creative = player->gameMode == GAME_MODE_CREATIVE;
 
     HandlePlayerMouseLook(player);
-    HandlePlayerMovement(player);
 
     if (player->inventoryOpen) {
         InventoryHandleInput(player);
@@ -244,48 +248,34 @@ void HandlePlayerInput(Player* player) {
 }
 
 void HandlePlayerMovement(Player* player) {
-    if (IsCursorHidden()) {
-        Vector3 movement = {0, 0, 0};
-        
-        // Calculate horizontal forward and right vectors directly from yaw angle
-        // This is completely independent of pitch and eliminates any drift
-        Vector3 horizontalForward = {
-            sinf(player->yaw),   // X
-            0,                   // Y (always 0 for horizontal movement)
-            cosf(player->yaw)    // Z
-        };
-        
-        Vector3 horizontalRight = {
-            -cosf(player->yaw),  // X (90 degrees rotated from forward)
-            0,                   // Y (always 0 for horizontal movement)
-            sinf(player->yaw)    // Z (90 degrees rotated from forward)
-        };
-        
-        // Calculate movement input using purely horizontal vectors
-        if (IsKeyDown(KEY_W)) movement = Vector3Add(movement, horizontalForward);
-        if (IsKeyDown(KEY_S)) movement = Vector3Subtract(movement, horizontalForward);
-        if (IsKeyDown(KEY_A)) movement = Vector3Subtract(movement, horizontalRight);
-        if (IsKeyDown(KEY_D)) movement = Vector3Add(movement, horizontalRight);
-        
-        // Normalize diagonal movement
-        if (Vector3Length(movement) > 0) {
-            movement = Vector3Normalize(movement);
-        }
-        
-        // Apply speed
-        float speed = IsKeyDown(KEY_LEFT_SHIFT) ? player->runSpeed : player->walkSpeed;
-        movement = Vector3Scale(movement, speed);
-        
-        // Apply movement to velocity (horizontal only)
-        player->velocity.x = movement.x;
-        player->velocity.z = movement.z;
-        
-        // Jumping
-        if (IsKeyPressed(KEY_SPACE) && player->onGround) {
-            player->velocity.y = player->jumpHeight;
-            player->onGround = false;
-        }
+    float forward = 0.0f;
+    float strafe = 0.0f;
+    float length = 0.0f;
+
+    // Control sprints. Shift sneaks. The tick step turns that into acceleration.
+    moveWishX = 0.0f;
+    moveWishZ = 0.0f;
+    moveSprint = 0;
+    moveSneak = 0;
+    moveJump = 0;
+    if (!IsCursorHidden()) return;
+
+    if (IsKeyDown(KEY_W)) forward += 1.0f;
+    if (IsKeyDown(KEY_S)) forward -= 1.0f;
+    if (IsKeyDown(KEY_A)) strafe -= 1.0f;
+    if (IsKeyDown(KEY_D)) strafe += 1.0f;
+
+    length = sqrtf(forward*forward + strafe*strafe);
+    if (length > 1.0f) {
+        forward /= length;
+        strafe /= length;
     }
+
+    moveWishX = forward*sinf(player->yaw) + strafe*(-cosf(player->yaw));
+    moveWishZ = forward*cosf(player->yaw) + strafe*sinf(player->yaw);
+    moveSprint = (IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL)) ? 1 : 0;
+    moveSneak = (IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT)) ? 1 : 0;
+    if (IsKeyPressed(KEY_SPACE) && player->onGround && !player->inWater) moveJump = 1;
 }
 
 void HandlePlayerMouseLook(Player* player) {
@@ -322,108 +312,83 @@ static bool PlayerInWater(Player* player, VoxelWorld* world) {
     return IsWaterBlock(GetBlock(world, feet)) || IsWaterBlock(GetBlock(world, waist));
 }
 
-void UpdatePlayerPhysics(Player* player, VoxelWorld* world) {
-    TickBody body;
-    Vector3 verticalPos;
-    Vector3 horizontalPosX;
-    Vector3 horizontalPosZ;
-    float gravity;
+static int PlayerBlockSolid(int blockX, int blockY, int blockZ, void *user) {
+    VoxelWorld *world = (VoxelWorld *)user;
+    BlockPos pos;
 
+    pos.x = blockX;
+    pos.y = blockY;
+    pos.z = blockZ;
+    if (world == NULL) return 0;
+    return IsBlockSolid(GetBlock(world, pos)) ? 1 : 0;
+}
+
+// The fluid slice owns swimming. Until then, space rises and horizontal
+// input is damped, in blocks per tick, so the old placeholder still wades.
+static void ApplyWaterPlaceholder(PhysicsBody *body) {
+    float terminal = PHYSICS_WALK_ACCEL/(1.0f - PHYSICS_GROUND_FRICTION);
+
+    if (moveSprint && !moveSneak) terminal *= PHYSICS_SPRINT_SCALE;
+    if (moveSneak) terminal *= PHYSICS_SNEAK_SCALE;
+    body->vx = moveWishX*terminal*0.55f;
+    body->vz = moveWishZ*terminal*0.55f;
+    body->vy -= 0.12f/20.0f;
+    if (body->vy < -(2.5f/20.0f)) body->vy = -(2.5f/20.0f);
+    if (IsCursorHidden() && IsKeyDown(KEY_SPACE)) body->vy = 4.5f/20.0f;
+}
+
+void UpdatePlayerPhysics(Player* player, VoxelWorld* world) {
+    PhysicsBody body;
+
+    if (player == NULL) return;
     if (BiomeTourActive()) {
         BiomeHouseTourStep(player, TICK_SECONDS);
         return;
     }
 
     player->inWater = PlayerInWater(player, world);
-    gravity = player->inWater ? GRAVITY*0.12f : GRAVITY;
-
     body.x = player->position.x;
     body.y = player->position.y;
     body.z = player->position.z;
     body.vx = player->velocity.x;
     body.vy = player->velocity.y;
     body.vz = player->velocity.z;
-
-    TickBodyGravity(&body, gravity, 50.0f);
-    if (player->inWater && (body.vy < -2.5f)) body.vy = -2.5f;
+    body.onGround = player->onGround ? 1 : 0;
 
     if (player->inWater) {
-        body.vx *= 0.55f;
-        body.vz *= 0.55f;
-        if (IsKeyDown(KEY_SPACE)) body.vy = 4.5f;
-    }
-
-    TickBodyMove(&body);
-
-    verticalPos = player->position;
-    verticalPos.y = body.y;
-    if (!CheckCollision(player, world, verticalPos)) {
-        player->position.y = verticalPos.y;
-        player->onGround = false;
+        ApplyWaterPlaceholder(&body);
+        PhysicsMove(&body, moveSneak, PlayerBlockSolid, world);
+        body.vx *= 0.9f;
+        body.vz *= 0.9f;
     } else {
-        if (body.vy < 0.0f) player->onGround = true;
-        body.vy = 0.0f;
+        PhysicsStep(&body, moveWishX, moveWishZ, moveSprint, moveSneak, moveJump,
+            PlayerBlockSolid, world);
     }
+    moveJump = 0;
 
-    horizontalPosX = player->position;
-    horizontalPosX.x = body.x;
-    if (!CheckCollision(player, world, horizontalPosX)) {
-        player->position.x = horizontalPosX.x;
-    } else {
-        body.vx = 0.0f;
-    }
-
-    horizontalPosZ = player->position;
-    horizontalPosZ.z = body.z;
-    if (!CheckCollision(player, world, horizontalPosZ)) {
-        player->position.z = horizontalPosZ.z;
-    } else {
-        body.vz = 0.0f;
-    }
-
-    TickBodyDamp(&body, MOVEMENT_DAMPING);
+    player->position.x = body.x;
+    player->position.y = body.y;
+    player->position.z = body.z;
     player->velocity.x = body.vx;
     player->velocity.y = body.vy;
     player->velocity.z = body.vz;
-
-    player->camera.position = Vector3Add(player->position, (Vector3){0, PLAYER_HEIGHT * 0.9f, 0});
+    player->onGround = body.onGround ? true : false;
+    player->camera.position = Vector3Add(player->position, (Vector3){0, PLAYER_HEIGHT*0.9f, 0});
 }
 
 void ApplyGravity(Player* player) {
-    TickBody body = { 0 };
-    float gravity = player->inWater ? GRAVITY*0.12f : GRAVITY;
-
-    body.vy = player->velocity.y;
-    TickBodyGravity(&body, gravity, 50.0f);
-    if (player->inWater && (body.vy < -2.5f)) body.vy = -2.5f;
-    player->velocity.y = body.vy;
+    if (player->inWater) {
+        player->velocity.y -= 0.12f/20.0f;
+        if (player->velocity.y < -(2.5f/20.0f)) player->velocity.y = -(2.5f/20.0f);
+        return;
+    }
+    player->velocity.y = PHYSICS_VERTICAL_DRAG*(player->velocity.y - PHYSICS_GRAVITY);
+    if (fabsf(player->velocity.y) < PHYSICS_MIN_VELOCITY) player->velocity.y = 0.0f;
 }
 
 bool CheckCollision(Player* player, VoxelWorld* world, Vector3 newPosition) {
-    // Check collision box around player
-    float halfWidth = PLAYER_WIDTH * 0.5f;
-    
-    // Check multiple points around the player
-    Vector3 checkPoints[8] = {
-        {newPosition.x - halfWidth, newPosition.y, newPosition.z - halfWidth},
-        {newPosition.x + halfWidth, newPosition.y, newPosition.z - halfWidth},
-        {newPosition.x - halfWidth, newPosition.y, newPosition.z + halfWidth},
-        {newPosition.x + halfWidth, newPosition.y, newPosition.z + halfWidth},
-        {newPosition.x - halfWidth, newPosition.y + PLAYER_HEIGHT, newPosition.z - halfWidth},
-        {newPosition.x + halfWidth, newPosition.y + PLAYER_HEIGHT, newPosition.z - halfWidth},
-        {newPosition.x - halfWidth, newPosition.y + PLAYER_HEIGHT, newPosition.z + halfWidth},
-        {newPosition.x + halfWidth, newPosition.y + PLAYER_HEIGHT, newPosition.z + halfWidth}
-    };
-    
-    for (int i = 0; i < 8; i++) {
-        BlockPos blockPos = WorldToBlock(checkPoints[i]);
-        BlockType block = GetBlock(world, blockPos);
-        if (IsBlockSolid(block)) {
-            return true; // Collision detected
-        }
-    }
-    
-    return false; // No collision
+    (void)player;
+    return PhysicsOverlaps(newPosition.x, newPosition.y, newPosition.z, PlayerBlockSolid, world) ? true : false;
 }
 
 static void CommitBlock(VoxelWorld* world, BlockPos pos, BlockType block);
