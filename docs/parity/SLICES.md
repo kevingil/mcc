@@ -18,6 +18,7 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | S07 | Light | TODO | S03 |
 | S08 | World height | TODO | S03 |
 | S09 | Stairs and door state | TODO | S08 |
+| S33 | Redstone signal | TODO | S03, S09 |
 | S10 | Lava | TODO | S01, S09 |
 | S11 | Daylight | TODO | S07 |
 | S12 | Headless server | TODO | S02, S04 |
@@ -225,6 +226,26 @@ Done when:
 - [ ] `oak_stairs` and `oak_door` in `registry/blocks.md` are `partial`.
 
 Out of scope: the other wood types, waterlogged state.
+
+## S33: Redstone signal
+
+Status: TODO
+Blocked by: S03, S09
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `common/block_props.c`, `common/block_props.h`, `client/screen_gameplay.c`, `tests/redstone_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`redstone_block` powers adjacent `redstone_wire` at strength 15. The wire carries that strength down to 0, one less per block. A lever is a powered bit in the S09 state: on feeds 15 into wire beside it, off feeds 0. `redstone_lamp` beside one wire is on when that wire is 1 or more and off when it is 0. The wire is not solid, and its collision is not a full cube. Those two flags live in the S03 table. `PHYSICS.md` schedules redstone on the same 20 Hz tick as fluids. One call per tick applies a straight line. The test steps that call.
+
+Done when:
+
+- [ ] `tests/redstone_test` checks strength decay and on/off propagation with no window.
+- [ ] Wire touching a redstone block reads 15. Each next cell reads one less. The cell fifteen steps further reads 0.
+- [ ] A lamp on strength 1 or more is on after the tick. A lamp on strength 0 is off. Removing the block, or turning the lever off, and stepping the tick turns the lamp off.
+- [ ] The gameplay screen runs that call from the 20 Hz tick. Frame time does not change the line.
+- [ ] `redstone_block`, `redstone_wire`, `redstone_lamp`, and `lever` in `registry/blocks.md` are `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: repeaters, comparators, pistons, observers, and quasi-connectivity. Those are later slices. Buttons and redstone torches, until `PHYSICS.md` records their timings. Lamp light, which stays on the S07 table. A wire mesh and a new hardness. `redstone_ore` stays a cube.
 
 ## S10: Lava
 

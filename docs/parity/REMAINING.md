@@ -67,7 +67,7 @@ S20 is open. `DrawStatusBars` in `client/hud.c` always draws ten full hearts and
 
 ## Redstone
 
-No slice owns redstone. `BLOCK_REDSTONE_ORE` and `BLOCK_REDSTONE_BLOCK` are full cubes. The creative "Redstone Blocks" tab lists `BLOCK_REDSTONE_BLOCK`. There is no dust, repeater, comparator, piston, or signal. `PHYSICS.md` says redstone schedules on the same 20 Hz clock as fluids, and that clock is S01.
+S33 is open. `BLOCK_REDSTONE_ORE` and `BLOCK_REDSTONE_BLOCK` are full cubes. The creative "Redstone Blocks" tab lists `BLOCK_REDSTONE_BLOCK`. There is no dust, repeater, comparator, piston, or signal. `PHYSICS.md` says redstone schedules on the same 20 Hz clock as fluids, and that clock is S01. S33 is that signal: `redstone_block` and a lever, wire from 15 down to 0, and `redstone_lamp`, on that tick. Repeaters, comparators, pistons, observers, and quasi-connectivity are later slices.
 
 ## Block states and non-cube blocks
 
