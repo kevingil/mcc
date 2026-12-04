@@ -18,6 +18,13 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | S07 | Light | TODO | S03 |
 | S08 | World height | TODO | S03 |
 | S09 | Stairs and door state | TODO | S08 |
+| S33 | Redstone signal | TODO | S03, S09 |
+| S34 | Redstone torch | TODO | S33 |
+| S35 | Repeater | TODO | S34 |
+| S36 | Memory and clock | TODO | S34, S35 |
+| S37 | Redstone computer | TODO | S36 |
+| S39 | Piston and sticky piston | TODO | S34 |
+| S40 | Observer | TODO | S39 |
 | S10 | Lava | TODO | S01, S09 |
 | S11 | Daylight | TODO | S07 |
 | S12 | Headless server | TODO | S02, S04 |
@@ -31,6 +38,7 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | S20 | Hunger | TODO | S06, S17 |
 | S21 | Furnace | TODO | S18 |
 | S22 | Chest | TODO | S06, S17 |
+| S38 | Comparator | TODO | S22, S34 |
 | S23 | Pig | TODO | S17 |
 | S24 | Zombie | TODO | S07, S19, S23 |
 | S25 | Four biomes | TODO | S08, S17 |
@@ -225,6 +233,159 @@ Done when:
 - [ ] `oak_stairs` and `oak_door` in `registry/blocks.md` are `partial`.
 
 Out of scope: the other wood types, waterlogged state.
+
+## S33: Redstone signal
+
+Status: TODO
+Blocked by: S03, S09
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `common/block_props.c`, `common/block_props.h`, `client/screen_gameplay.c`, `tests/redstone_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`redstone_block` powers adjacent `redstone_wire` at strength 15. The wire carries that strength down to 0, one less per block. The wire does not invert. S34 adds `redstone_torch` on this same pass, and that torch is the NOT gate. A lever is a powered bit in the S09 state: on feeds 15 into wire beside it, off feeds 0. `redstone_lamp` beside one wire is on when that wire is 1 or more and off when it is 0. The wire is not solid, and its collision is not a full cube. Those two flags live in the S03 table. `PHYSICS.md` schedules redstone on the same 20 Hz tick as fluids. One pass per tick applies a straight line. The test steps that pass.
+
+Done when:
+
+- [ ] `tests/redstone_test` checks strength decay and on/off propagation with no window.
+- [ ] Wire touching a redstone block reads 15. Each next cell reads one less. The cell fifteen steps further reads 0.
+- [ ] A lamp on strength 1 or more is on after the tick. A lamp on strength 0 is off. Removing the block, or turning the lever off, and stepping the tick turns the lamp off.
+- [ ] The gameplay screen runs that call from the 20 Hz tick. Frame time does not change the line.
+- [ ] `redstone_block`, `redstone_wire`, `redstone_lamp`, and `lever` in `registry/blocks.md` are `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: `redstone_torch` (S34). The repeater (S35). The comparator (S38), the piston (S39), and the observer (S40). Quasi-connectivity stays a later slice. Buttons, until `PHYSICS.md` records a press length. Lamp light, which stays on the S07 table. A wire mesh and a new hardness. `redstone_ore` stays a cube.
+
+## S34: Redstone torch
+
+Status: TODO
+Blocked by: S33
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `docs/parity/PHYSICS.md`, `tests/redstone_torch_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`redstone_torch` is the NOT gate. Lit, it outputs 15. Unlit, it outputs 0. It reads the block it is attached to.
+
+The S33 call is the only redstone pass in a tick. Torches read their inputs from the start of that tick, then write outputs. Repeaters (S35), comparators (S38), pistons (S39), and observers (S40) use that same read. Cells are visited in increasing y, then z, then x. Wires recompute after that write: a cell beside a source is 15, each step away is one less, and a merge keeps the higher strength. A straight line from S33 still finishes inside the pass. The same start state and the same inputs give the same result on every run.
+
+Burnout is not in `PHYSICS.md`. This slice adds the Java Edition parity burnout counts there. The test uses those counts.
+
+NOT is one torch, read after one tick. OR is two inputs merged on one wire, off only when both are off, read after one tick. AND is two torches, their outputs merged, and a third torch on that wire, read after two ticks.
+
+Done when:
+
+- [ ] `tests/redstone_torch_test` checks the NOT, OR, and AND truth tables with no window.
+- [ ] NOT is off only when its input is on. OR is off only when both inputs are off. AND is on only when both inputs are on.
+- [ ] `PHYSICS.md` records the burnout counts, and the test burns a torch out and back with those counts.
+- [ ] Two runs from the same start state match after the same ticks.
+- [ ] `redstone_torch` in `registry/blocks.md` is `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: `redstone_wall_torch`. The repeater (S35). The comparator (S38), the piston (S39), and the observer (S40). Quasi-connectivity stays a later slice. Block light from the torch, which stays on the S07 table. A torch mesh.
+
+## S35: Repeater
+
+Status: TODO
+Blocked by: S34
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `docs/parity/PHYSICS.md`, `tests/repeater_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+The repeater is a diode on the S34 pass. Delay is 1, 2, 3, or 4 ticks, stored as block state. The output on tick t is the input from t minus that delay, refreshed: strength 1 or more becomes 15, and 0 stays 0. Signal enters the back and leaves the front. A signal into the front does not pass. A second repeater whose output points at the side locks the first. While that side output is on, the locked repeater keeps its output. This slice writes the delay, the refresh, the diode, and the lock into `PHYSICS.md`.
+
+Done when:
+
+- [ ] `tests/repeater_test` checks the delay and the refresh with no window.
+- [ ] Delays 1, 2, 3, and 4 each change the output on that tick and not earlier.
+- [ ] An input of 1 refreshes to 15. An input of 0 stays 0.
+- [ ] A signal into the front leaves the output at 0.
+- [ ] While locked, a changed input does not change the output. After the lock drops, the new input arrives at the end of the delay.
+- [ ] `repeater` in `registry/blocks.md` is `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: the comparator (S38), the piston (S39), and the observer (S40). Quasi-connectivity stays a later slice. A repeater mesh.
+
+## S36: Memory and clock
+
+Status: TODO
+Blocked by: S34, S35
+Owns: `common/redstone.c`, `common/redstone.h`, `tests/redstone_memory_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+An RS latch is two torches, each reading the other. Set turns the output on. Reset turns it off. After set drops, the output stays on. The clock is one torch whose output feeds a repeater, and that repeater's output feeds the torch input. The repeater delay is D ticks, from 1 to 4. On the S34 pass, the torch output on tick t is the inverse of the repeater output on tick t-1, and the repeater output on tick t is the torch output from tick t-D. The output flips every D+1 ticks, so the period is `2*(D+1)` ticks.
+
+Done when:
+
+- [ ] `tests/redstone_memory_test` checks the latch and the clock with no window.
+- [ ] The test holds set for two ticks. After set drops, the output stays on for eight further ticks. After reset, it stays off for eight further ticks.
+- [ ] A clock at D=1 and at D=4 has period `2*(D+1)` ticks.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: the comparator (S38), the piston (S39), and the observer (S40). Quasi-connectivity stays a later slice. The saved computer is S37.
+
+## S37: Redstone computer
+
+Status: TODO
+Blocked by: S36
+Owns: `tests/redstone_computer_test.c`, `tests/fixtures/redstone_counter.txt`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+This slice is the proof that S34 through S36 can build a computer. The fixture is a 2-bit counter made from the S36 latch and clock. The test loads that file and checks the bits over N ticks. The counter starts at 0 and adds 1, mod 4, at each period boundary. The period is `2*(D+1)` from S36. D is the repeater setting in the fixture. N is four periods. The file is the test's own layout, not a world region.
+
+Done when:
+
+- [ ] `tests/redstone_computer_test` loads the fixture and checks the counter with no window.
+- [ ] After each period the value matches the count. After four periods the value is 0 again.
+- [ ] A second run of the same fixture matches the first on every tick.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: the comparator (S38) and the piston (S39). They are not required for this proof. The observer is S40. Quasi-connectivity stays a later slice.
+
+## S39: Piston and sticky piston
+
+Status: TODO
+Blocked by: S34
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `common/block_props.c`, `common/block_props.h`, `docs/parity/PHYSICS.md`, `tests/piston_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`piston` and `sticky_piston` store facing and an extended bit. `piston_head` is the head cell while the piston is extended. `moving_piston` is a cell a block is crossing. It stores the moving block id and the direction. When the move finishes, that cell becomes the arrived block, or air.
+
+Pistons sample power at the start of the S34 pass, in that pass's visit order: increasing y, then z, then x. They do not move a block during that pass's wire recompute. A powered sample starts an extend. An unpowered sample starts a retract. `moving_piston` fills the crossed cells until the duration ends.
+
+`PHYSICS.md` does not record the extend or retract durations. This slice adds the Java Edition parity tick counts there, and the test uses those counts. The head is absent before the extend count elapses and present once it has. Retract clears the head after the retract count. This slice also writes the push limit, the immovable ids, and the break rule into `PHYSICS.md`.
+
+A push gathers the blocks in front, up to 12. One more block stops the push, and the piston stays retracted. `obsidian`, `bedrock`, an extended piston, and any block with the block-entity flag are immovable and stop the push. S22's chest and S21's furnace carry that flag. A block whose S03 collision is none is destroyed instead of moved.
+
+On retract, `sticky_piston` pulls the one block directly in front when that block is not immovable. `piston` leaves that block where it is.
+
+Done when:
+
+- [ ] `tests/piston_test` checks extend, retract, the push limit, an immovable block, and the sticky pull, with no window.
+- [ ] While the extend count is still running, the crossed cell is `moving_piston`. The head is present only after that count. Retract clears the head only after the retract count.
+- [ ] Twelve stone blocks move. A thirteenth does not, and the piston stays retracted.
+- [ ] `obsidian` in front stops the extend. A block marked as a block entity stays put.
+- [ ] A no-collision block is destroyed. A stone cube is shifted.
+- [ ] After retract, the sticky piston has pulled its block back. The normal piston has not.
+- [ ] `piston`, `sticky_piston`, `piston_head`, and `moving_piston` in `registry/blocks.md` are `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: quasi-connectivity. Slime and honey sticking. A piston mesh. The observer pulse is S40.
+
+## S40: Observer
+
+Status: TODO
+Blocked by: S39
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `tests/observer_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`observer` watches the block in front and outputs 15 from its back for one tick when that block's state changes. It stores the front state from the previous tick. On the S34 pass it reads the front cell at the start, in the same visit order as the other components. A difference makes this tick's output 15 and updates the stored state. If the front state is unchanged on the next tick, the output is 0. An S39 piston extend is one such change: the pulse is the tick after `moving_piston` appears.
+
+Done when:
+
+- [ ] `tests/observer_test` checks the pulse with no window.
+- [ ] A front state change outputs 15 for one tick and 0 on the tick after.
+- [ ] An extending piston in front produces that same one-tick pulse.
+- [ ] A second run matches the first on every tick.
+- [ ] `observer` in `registry/blocks.md` is `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: a flying machine. Quasi-connectivity. An observer mesh.
 
 ## S10: Lava
 
@@ -426,6 +587,31 @@ Done when:
 - [ ] In game, the items are still there after leaving and rejoining.
 
 Out of scope: trapped chests, hoppers.
+
+## S38: Comparator
+
+Status: TODO
+Blocked by: S22, S34
+Owns: `common/redstone.c`, `common/redstone.h`, `common/block_state.c`, `common/block_state.h`, `common/chest.c`, `common/chest.h`, `docs/parity/PHYSICS.md`, `tests/comparator_test.c`, `CMakeLists.txt`
+Contract: `PHYSICS.md`
+
+`comparator` stores facing and a mode bit. The back face is the rear input. The left and right faces are the side inputs. The front face is the output. On the S34 pass it reads those inputs from the start of the tick, then writes the output, in the same visit order as torches and repeaters. Wires recompute after that write. The output on tick t uses the inputs from tick t-1, so the delay is one tick.
+
+Compare mode outputs the rear strength when the rear is greater than or equal to the strongest side, and 0 otherwise. Subtract mode outputs the rear minus the strongest side, and 0 when that difference is negative.
+
+A chest from S22 directly behind the rear, or one solid block behind the rear with the chest on the far side, supplies the rear strength from how full that chest is. Two solid blocks do not. The chest has the 27 slots from S22. `PHYSICS.md` does not record the fill formula. This slice writes the Java Edition parity formula there, mapping those stacks to a strength from 0 to 15. The test uses that formula.
+
+Done when:
+
+- [ ] `tests/comparator_test` checks both modes, the delay, and a chest, with no window.
+- [ ] Compare mode returns the rear when the rear is at least the strongest side, and 0 otherwise.
+- [ ] Subtract mode returns the rear minus the strongest side, and 0 when the side is stronger.
+- [ ] The output changes on the tick after the input changes, not on the same tick.
+- [ ] An empty chest behind one solid block outputs 0. A partial chest and a full chest match the formula in `PHYSICS.md`.
+- [ ] `comparator` in `registry/blocks.md` is `partial`.
+- [ ] `bash .agents/build.sh` succeeds.
+
+Out of scope: furnaces, hoppers, and other containers. Quasi-connectivity. A comparator mesh.
 
 ## S23: Pig
 
