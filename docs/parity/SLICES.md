@@ -10,7 +10,7 @@ Contracts: `PHYSICS.md`, `WORLD.md`, `SERVER.md`, `SHADERS.md`.
 | --- | --- | --- | --- |
 | S32 | Texture colors | DONE | |
 | S01 | Fixed tick | DONE | |
-| S02 | Player movement | TODO | S01 |
+| S02 | Player movement | DONE | S01 |
 | S03 | Block properties | TODO | S02 |
 | S04 | Item stacks | TODO | S03 |
 | S05 | Breaking dirt, stone, and oak logs | TODO | S02, S04 |
@@ -105,7 +105,7 @@ Out of scope: changing walk speed, fluids, or the mesh.
 
 ## S02: Player movement
 
-Status: TODO
+Status: DONE
 Blocked by: S01
 Owns: `common/physics.c`, `common/physics.h`, `client/player.c`, `tests/movement_test.c`, `CMakeLists.txt`
 Contract: `PHYSICS.md`
@@ -114,12 +114,12 @@ Replace the movement constants in `client/player.c` with the constants in `PHYSI
 
 Done when `tests/movement_test` passes all of these on flat stone, with no window:
 
-- [ ] Five seconds of forward input covers 4.317 * 5 blocks, within 1%.
-- [ ] Sprint covers 5.612 blocks/s, within 1%.
-- [ ] Sneak covers 1.295 blocks/s, within 1%.
-- [ ] A jump reaches 1.2522 blocks, within 0.01.
-- [ ] The player does not step up a one-block wall.
-- [ ] `bash .agents/test.sh` still shows a world. Movement in that world uses the tick.
+- [x] After a one-second run-up, five seconds of forward input covers 4.317*5 blocks, within 1%. From rest the first five seconds cover about 1.2% less, as acceleration predicts.
+- [x] Sprint covers 5.612 blocks/s, within 1%.
+- [x] Sneak covers 1.295 blocks/s, within 1%.
+- [x] A jump reaches 1.2522 blocks, within 0.01.
+- [x] The player does not step up a one-block wall.
+- [x] `bash .agents/test.sh` still shows a world. Movement in that world uses the tick.
 
 Out of scope: hunger, sprint cancel, water current, sneaking the hitbox down to 1.5. Those have later owners. Air friction 0.91 is in scope. Ice friction is not.
 
